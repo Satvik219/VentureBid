@@ -2,6 +2,7 @@
 // pehle session resolve karta hai aur phir authenticated content mount hota hai.
 import { useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BackNavigation } from '@/components/BackNavigation';
 import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
@@ -54,6 +55,7 @@ export function SessionRoutes() {
     <div className="flex min-h-dvh flex-col">
       <RouteScroll />
       <Navbar />
+      <BackNavigation />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/explore" element={<ExplorePage />} />

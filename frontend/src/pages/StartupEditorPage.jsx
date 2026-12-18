@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Eye, Save, Upload } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { ImageUpload } from '@/components/ImageUpload';
@@ -25,10 +25,7 @@ export function StartupEditorPage({ editing = false }) {
   );
   return (
     <main className="site-container max-w-5xl py-8 sm:py-10">
-      <Link to="/dashboard/startups" className="text-link text-sm">
-        My Startups
-      </Link>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+      <h1 className="text-3xl font-semibold tracking-tight">
         {editing ? 'Edit startup' : 'List your startup'}
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
