@@ -9,6 +9,8 @@ const variants = cva(
       variant: {
         default:
           'border border-[#e3daf8] bg-[#f0ebfb] text-[#4b347c] hover:border-[#d3c5f1] hover:bg-[#e9e1f8]',
+        primary: 'border border-[#6d28d9] bg-[#6d28d9] text-white hover:border-[#5b21b6] hover:bg-[#5b21b6]',
+        search: 'border border-[#5b21b6] bg-[#5b21b6] text-white hover:border-[#4c1d95] hover:bg-[#4c1d95]',
         outline: 'border border-border bg-card text-foreground hover:bg-muted',
         lavender: 'border border-muted bg-muted text-deep hover:border-primary',
         black: 'border border-charcoal bg-charcoal text-white hover:bg-foreground',

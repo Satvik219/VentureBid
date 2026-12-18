@@ -54,9 +54,9 @@ export function LandingPage() {
                   className="field !border-transparent !bg-transparent !pl-9 !text-base"
                 />
               </label>
-              <Button type="submit">Search</Button>
+              <Button type="submit" variant="search">Search</Button>
             </form>
-            <Button asChild className="mt-3">
+            <Button asChild variant="primary" className="mt-3">
               <Link to="/startups/new">
                 List Your Startup <ArrowUpRight size={15} aria-hidden="true" />
               </Link>
