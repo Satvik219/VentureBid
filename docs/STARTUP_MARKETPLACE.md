@@ -39,7 +39,7 @@ The API is mounted at `/api/v1/startups`. `GET /` and `GET /:id` serve the direc
 
 ## Local setup
 
-With the Phase 1 environment configured and PostgreSQL and Redis running, run `npm ci`, `npm run db:generate`, `npm run db:deploy`, and `npm run dev` from the repository root. Cloudinary credentials in `backend/.env` enable image uploads. The full test suite and demo seed script stay in the local development workspace.
+Start Docker Desktop, then run `npm run dev:local` from the repository root with Node.js 24. The launcher creates `backend/.env` with local settings and random JWT secrets on first run. It installs dependencies when needed, starts PostgreSQL and Redis on the configured ports, applies migrations, and launches the API, frontend, and worker. Open [VentureBid](http://localhost:5173). Cloudinary credentials in `backend/.env` enable image uploads. The full test suite and demo seed script stay in the local development workspace.
 
 ## Landing image
 
