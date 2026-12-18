@@ -62,13 +62,46 @@ export function createAccountService(database, sessions, verifyGoogle) {
         'Use a Gmail or Google Workspace account, or register with a password.',
       );
     }
-    // Verified email match par bhi existing password account auto-link nahi hota.
+    // Google Gmail ya Workspace email ka ownership verify karta hai, isliye
+    // matching existing account ko isi transaction me link karke login kar sakte hain.
     try {
       return await database.$transaction(async (transaction) => {
-        const user = await transaction.user.create({
-          data: { email: identity.email, name: identity.name, ...bySubject },
-          select: publicUser,
+        const matchingEmail = await transaction.user.findUnique({
+          where: { email: identity.email },
+          select: { ...publicUser, googleSubject: true },
         });
+        let user;
+
+        if (matchingEmail) {
+          if (matchingEmail.googleSubject && matchingEmail.googleSubject !== identity.subject) {
+            throw existingGoogleEmail();
+          }
+
+          if (!matchingEmail.googleSubject) {
+            // Conditional update race me dusre Google subject ko overwrite hone se rokta hai.
+            const linked = await transaction.user.updateMany({
+              where: { id: matchingEmail.id, googleSubject: null },
+              data: bySubject,
+            });
+            if (linked.count === 0) {
+              const current = await transaction.user.findUnique({
+                where: { id: matchingEmail.id },
+                select: { googleSubject: true },
+              });
+              if (current?.googleSubject !== identity.subject) throw existingGoogleEmail();
+            }
+          }
+
+          user = await transaction.user.findUnique({
+            where: { id: matchingEmail.id },
+            select: publicUser,
+          });
+        } else {
+          user = await transaction.user.create({
+            data: { email: identity.email, name: identity.name, ...bySubject },
+            select: publicUser,
+          });
+        }
         return sessions.open(transaction, user);
       });
     } catch (error) {

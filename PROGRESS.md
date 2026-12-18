@@ -41,7 +41,7 @@ ESLint and Prettier passed. A local Chromium smoke check also rendered the sign-
 ### Decisions and known limitations
 
 - One user can participate in all marketplace roles. The database is authoritative for session state. A refresh replay revokes its session, and a short-lived access token is checked against that session on protected requests.
-- Google sign-in uses the stable Google subject for returning users. First-time Google sign-in requires a Google-managed email address and keeps existing password accounts separate.
+- Google sign-in uses the stable Google subject for returning users. Verified Gmail and Google Workspace email matches link to an existing account transactionally; non-authoritative email matches and conflicting Google identities are rejected.
 - Avatar replacement uses a unique object ID and locks the user row during metadata updates. A Cloudinary cleanup failure is logged and can leave an unreferenced provider object.
 - The lockfile pins Prisma's Effect dependency to a patched 3.x release. Prisma Client generation and migrations were verified with that version.
 - This workspace uses loopback ports `55432` for PostgreSQL and `56379` for Redis to avoid a conflict with the pre-existing PostgreSQL service. The frontend and API use ports 5173 and 4000.

@@ -26,7 +26,7 @@ Add normalized models incrementally with real foreign keys, unique constraints, 
 ## Phase 1 requirements
 
 - One account that can participate as a founder, investor, prospective co-founder or buyer.
-- Email/password registration and login with normalized unique email and bcrypt. Google login verifies signature, issuer, audience, expiry and verified email server-side and issues VentureBid JWTs. Existing account collisions require the original sign-in method.
+- Email/password registration and login with normalized unique email and bcrypt. Google login verifies signature, issuer, audience, expiry and verified email server-side and issues VentureBid JWTs. Verified Gmail and Google Workspace identities link to a matching existing account; conflicting Google identities require the account's existing sign-in method.
 - Short-lived bearer access JWT in browser memory and rotating refresh JWT in an HTTP-only cookie. Store hashes only. Support revocation, logout, protected routes and current-user endpoints. Use validated environment settings, secure cookies, exact CORS origins, CSRF checks, Helmet, rate limiting and centralized public errors.
 - Profile name, photo, professional headline, bio, skills, experience, interests and portfolio links. Cloudinary serves uploaded profile photographs.
 - API prefix `/api/v1`, with POST `/auth/register`, `/auth/login`, `/auth/google`, `/auth/refresh`, `/auth/logout`, GET `/auth/me`, GET/PATCH `/users/me`, POST `/users/me/avatar`, and GET `/health` and `/ready`.
