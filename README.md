@@ -1,69 +1,105 @@
 # VentureBid
 
-**Intelligent Startup Funding, Partnership & Acquisition Marketplace**
+_Where innovation meets opportunity._
 
-Where innovation meets opportunity.
+VentureBid is a marketplace for startup funding, partnerships, and project acquisitions. A founder could compare how much investors offer and the equity they ask for. A developer who can no longer maintain a project could list it for acquisition.
 
-Phase 1 provides a React account portal, an Express API, a BullMQ maintenance worker, PostgreSQL migrations, and Redis-backed request limits. See [PROJECT_SPEC.md](PROJECT_SPEC.md) for the roadmap and [PROGRESS.md](PROGRESS.md) for the verification record.
+**Phase 1 is ready to run.** You can create an account, edit your profile, and stay signed in when you reload. Google sign-in and profile photo uploads work with your own provider credentials. Listings, proposals, and bidding are planned for later phases.
 
-## Local development
+![VentureBid sign-in screen with the account form and marketplace introduction](docs/images/venturebid-sign-in.png)
 
-Use Node.js 24 LTS, npm, and Docker with Compose. Run these commands from the repository root.
+## Run it locally
 
-```powershell
+You’ll need **Node.js 24**, **npm**, and **Docker with Compose**.
+
+**1. Clone the repo and start PostgreSQL and Redis.**
+
+```sh
+git clone https://github.com/Satvik219/Ventura.git
+cd Ventura
 npm ci
 docker compose up -d --wait
-Copy-Item backend/.env.example backend/.env
-node -e "const c=require('node:crypto'); for (const key of ['JWT_ACCESS_SECRET','JWT_REFRESH_SECRET']) console.log(key+'='+c.randomBytes(32).toString('hex'))"
 ```
 
-Add the two separately generated secrets to `backend/.env`. If another local service uses port 5432 or 6379, set the Compose variables `POSTGRES_PORT` or `REDIS_PORT` before starting it and match the corresponding URLs in `backend/.env`.
+Compose uses ports `5432` and `6379` by default. If either is taken, set `POSTGRES_PORT` or `REDIS_PORT` before starting Compose and use the matching port in `backend/.env`.
 
-```powershell
+**2. Configure the backend.**
+
+Copy `backend/.env.example` to `backend/.env` if you’re setting up the project for the first time. Run the command below twice. Use the first value for `JWT_ACCESS_SECRET` and the second for `JWT_REFRESH_SECRET`.
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+**3. Apply the migration and start the app.**
+
+```sh
 npm run db:generate
 npm run db:deploy
 npm run dev
 ```
 
-Open [VentureBid](http://localhost:5173), [API liveness](http://127.0.0.1:4000/api/v1/health), and [API readiness](http://127.0.0.1:4000/api/v1/ready). Use `npm run worker -w backend` in another terminal for the maintenance worker. Use `npm run db:migrate -- --name change-name` to create and apply local schema changes.
+Open [VentureBid](http://localhost:5173) and create an account. To check whether the API can reach PostgreSQL and Redis, open [the readiness endpoint](http://127.0.0.1:4000/api/v1/ready).
 
-### Optional provider configuration
+Run `npm run worker -w backend` in a second terminal to enable expired-session cleanup.
 
-- For Google Identity Services, create a Google OAuth **Web application** client. Add the frontend origin to the authorized JavaScript origins, set `GOOGLE_CLIENT_ID` in `backend/.env`, copy `frontend/.env.example` to `frontend/.env`, and set `VITE_GOOGLE_CLIENT_ID` to the same public ID. Restart both processes. New Google accounts use Google-managed email. Existing VentureBid accounts retain their original sign-in method.
-- For avatars, set all three `CLOUDINARY_*` values in `backend/.env`. The API accepts one JPEG, PNG, or WebP file of up to 5 MB and serves the resulting Cloudinary delivery URL. Backend credentials stay server-side.
+<details>
+<summary>Set up Google sign-in and profile photos</summary>
 
-## API
+- **Google sign-in** — Create a Google OAuth web application client and add your frontend URL to its authorized JavaScript origins. Set `GOOGLE_CLIENT_ID` in `backend/.env`. Copy `frontend/.env.example` to `frontend/.env` and set `VITE_GOOGLE_CLIENT_ID` to the same public client ID. Restart both processes. New Google sign-ins require a Google-managed email address. Existing accounts use their original sign-in method.
+- **Profile photos** — Set the three `CLOUDINARY_*` values in `backend/.env` and restart the API. The profile editor accepts JPEG, PNG, and WebP files up to 5 MB. Cloudinary credentials stay on the backend.
 
-All routes use `/api/v1`. Errors have the shape `{"error":{"code":"...","message":"..."}}`, with field-level `details` for validation failures.
+</details>
 
-| Method and path       | Request or purpose                              | Success   |
-| --------------------- | ----------------------------------------------- | --------- |
-| POST /auth/register   | `name`, `email`, `password`                     | 201       |
-| POST /auth/login      | `email`, `password`                             | 200       |
-| POST /auth/google     | Google Identity Services `credential`           | 200       |
-| POST /auth/refresh    | Rotate the current refresh cookie               | 200       |
-| POST /auth/logout     | Revoke the current session and clear its cookie | 204       |
-| GET /auth/me          | Current user via bearer access token            | 200       |
-| GET /users/me         | Current profile via bearer access token         | 200       |
-| PATCH /users/me       | Partial profile fields via bearer access token  | 200       |
-| POST /users/me/avatar | Multipart `avatar` via bearer access token      | 200       |
-| GET /health           | API liveness                                    | 200       |
-| GET /ready            | PostgreSQL and Redis readiness                  | 200 / 503 |
+## How it fits together
 
-Auth POSTs require an allowed `Origin` and the `X-VentureBid-Request: 1` header. Browser clients send credentials so the HTTP-only refresh cookie can be stored. Registration, login, and refresh return a short-lived `accessToken` with the public user. Send it as `Authorization: Bearer <token>` on protected endpoints.
+```mermaid
+flowchart LR
+    Web["React and Vite"] -->|HTTP| API["Express API"]
+    API -->|Users and sessions| DB[("PostgreSQL")]
+    API -->|Rate limits| Redis[("Redis")]
+    Redis -->|Scheduled jobs| Worker["BullMQ worker"]
+    Worker -->|Delete expired sessions| DB
+```
+
+The browser keeps the short-lived access token in memory. The refresh token sits in an HTTP-only cookie, and PostgreSQL stores its hash. Each refresh replaces the previous token. If an already-used refresh token turns up again, the API revokes that session.
+
+The [database notes](docs/database-architecture.md) explain the account schema and how it will grow to support campaigns.
+
+## API reference
+
+The local API starts at `http://127.0.0.1:4000/api/v1`.
+
+| Method  | Route                   | What it does                                                                      |
+| ------- | ----------------------- | --------------------------------------------------------------------------------- |
+| `POST`  | `/auth/register`        | Create an account with `name`, `email`, and `password` (201).                     |
+| `POST`  | `/auth/login`           | Sign in with `email` and `password` (200).                                        |
+| `POST`  | `/auth/google`          | Sign in with a Google `credential` (200).                                         |
+| `POST`  | `/auth/refresh`         | Rotate the refresh cookie and return a new access token (200).                    |
+| `POST`  | `/auth/logout`          | Revoke the session and clear its cookie (204).                                    |
+| `GET`   | `/auth/me`, `/users/me` | Read the signed-in user's profile (200).                                          |
+| `PATCH` | `/users/me`             | Update profile fields (200).                                                      |
+| `POST`  | `/users/me/avatar`      | Upload a multipart file named `avatar` (200).                                     |
+| `GET`   | `/health`, `/ready`     | Check whether the API is running and its dependencies are reachable (200 or 503). |
+
+Auth POST requests need an allowed `Origin` and the `X-VentureBid-Request: 1` header. Use credentials with browser requests to send and receive the refresh cookie. Sign-in and refresh responses include an `accessToken` for the `Authorization: Bearer <token>` header on protected routes. API errors include an `error.code` and `error.message`, with field details when validation fails.
 
 ## Verification
 
-The GitHub workflow checks formatting, linting, the production build, and PostgreSQL migrations. Test sources, runner configs, and k6 scripts are kept in the local development workspace. Run the test commands below from a workspace that contains those files.
+GitHub Actions runs the formatting, lint, build, and migration checks. These commands also work from a fresh clone.
 
-```powershell
-npm run lint
+```sh
 npm run format:check
-npm test
+npm run lint
 npm run build
 ```
 
-Run the API integration suite against a dedicated test database and Redis DB. The database must have the migrations applied. Use a dedicated Redis DB so rate-limit counters are separate from development.
+<details>
+<summary>Run the tests from the local development workspace</summary>
+
+The test sources, runner configs, and k6 scripts stay in the development workspace. Run `npm test` there for the backend and React tests.
+
+For integration and browser testing, create a separate database once. The example below uses PowerShell and the default Compose ports.
 
 ```powershell
 docker compose exec -T postgres createdb -U venturebid venturebid_test
@@ -72,15 +108,16 @@ $env:TEST_DATABASE_URL = $env:DATABASE_URL
 $env:TEST_REDIS_URL = 'redis://127.0.0.1:6379/1'
 npm run db:deploy
 npm run test:integration
-npx playwright install chromium
-npm run test:e2e
 ```
 
-Run Playwright with a local backend config and use the test database because the browser test registers an account. Playwright starts the API on port 4000 and serves the production frontend build through Vite preview on port 5173. Stop development servers before running it. To use an installed Microsoft Edge browser in PowerShell, set `$env:PLAYWRIGHT_CHANNEL = 'msedge'`. If installed, run `k6 run load-tests/health.js` against a running API. Set `API_BASE_URL` for a different endpoint.
+Stop the dev servers before running `npm run test:e2e`. Playwright starts its own API and frontend on ports `4000` and `5173`. Run `npx playwright install chromium` once, or set `$env:PLAYWRIGHT_CHANNEL = 'msedge'` to use an installed Edge browser. With k6 installed and the API running, use `k6 run load-tests/health.js` to check liveness and readiness. Set `API_BASE_URL` if the API uses another address.
 
-## Deployment setup
+</details>
 
-- **Frontend** — configure Vercel for the npm workspace, with Node.js 24, the project root set to `frontend`, and the output directory set to `dist`. Enable access to files outside the root directory so the workspace lockfile can be used. Set `VITE_API_BASE_URL` to the HTTPS API origin followed by `/api/v1` and optionally set the public Google web client ID. [Vercel monorepo setup](https://vercel.com/docs/monorepos) · [Vite routing on Vercel](https://vercel.com/docs/frameworks/frontend/vite#using-vite-to-make-spas)
-- **API and worker** — use the repository-root build context and `backend/Dockerfile` on Railway or Render. Run `npm run db:deploy` as a one-time release step. The default command starts the API. Run a separate process from the same image with `npm run worker -w backend`. Configure `NODE_ENV=production`, `HOST=0.0.0.0`, the platform port, exact `CLIENT_ORIGINS`, and all credentials via platform secrets. Set `TRUST_PROXY_HOPS` only after confirming the platform proxy topology. Route health checks to `/api/v1/ready`.
-- **Data services** — use Supabase PostgreSQL with a migration-capable direct or session connection in `DIRECT_DATABASE_URL`. Use a connection suitable for the long-running API in `DATABASE_URL`. Redis Cloud or another Redis service should support BullMQ, use a `rediss://` URL where offered, and use the `noeviction` policy.
-- **Browser sessions** — use HTTPS frontend and API subdomains under the same registrable domain with `COOKIE_SAME_SITE=lax` for reliable browser cookie delivery. Cross-site cookies require `COOKIE_SAME_SITE=none` and depend on the browser's third-party cookie settings.
+## Deployment notes
+
+- **Frontend** — Set Vercel’s root directory to `frontend`, runtime to Node.js 24, and output to `dist`. Allow the build to read the workspace lockfile outside the frontend directory. Set `VITE_API_BASE_URL` to the HTTPS API URL ending in `/api/v1`. [Vercel monorepo setup](https://vercel.com/docs/monorepos)
+- **API and worker** — Build `backend/Dockerfile` from the repository root. Run `npm run db:deploy` during release and use `/api/v1/ready` for the API health check. Start the worker separately from the same image with `npm run worker -w backend`. Set `NODE_ENV=production`, `HOST=0.0.0.0`, the platform port, and the exact `CLIENT_ORIGINS` in the host’s environment. Set `TRUST_PROXY_HOPS` to match the host’s proxy setup.
+- **Database and sessions** — Set `DATABASE_URL` for the API and `DIRECT_DATABASE_URL` if migrations need a separate connection. Use a BullMQ-compatible Redis service with `noeviction` and TLS where available. HTTPS frontend and API subdomains under the same site can use the default `COOKIE_SAME_SITE=lax`. Cross-site cookies require `COOKIE_SAME_SITE=none` and depend on browser policy.
+
+See the [project specification](PROJECT_SPEC.md) for the planned marketplace features and the [progress log](PROGRESS.md) for test results and remaining work.
