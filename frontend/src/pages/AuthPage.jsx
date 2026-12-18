@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { FormField } from '@/components/FormField';
 import { GoogleSignIn } from '@/components/GoogleSignIn';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ export function AuthPage({ signUp = false }) {
   const { state } = useLocation();
   const [failure, setFailure] = useState('');
   const [googlePending, setGooglePending] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const {
     register,
     handleSubmit,
@@ -96,11 +97,11 @@ export function AuthPage({ signUp = false }) {
             />
           </FormField>
           <FormField id="password" label="Password" error={errors.password?.message}>
-            <input
+            <span className="relative block"><input
               id="password"
-              type="password"
+              type={passwordVisible ? 'text' : 'password'}
               autoComplete={signUp ? 'new-password' : 'current-password'}
-              className="field"
+              className="field pr-12"
               aria-invalid={!!errors.password}
               aria-describedby={errors.password ? 'password-error' : undefined}
               {...register('password', {
@@ -109,8 +110,9 @@ export function AuthPage({ signUp = false }) {
                 validate: (value) =>
                   new TextEncoder().encode(value).length <= 72 || 'Use 72 UTF-8 bytes or fewer.',
               })}
-            />
+            /><button type="button" aria-label={passwordVisible ? 'Hide password' : 'Show password'} onClick={() => setPasswordVisible((visible)=>!visible)} className="absolute right-1 top-1 grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><span className="sr-only">{passwordVisible ? 'Hide password' : 'Show password'}</span>{passwordVisible ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span>
           </FormField>
+          {!signUp && <Link className="text-right text-sm font-semibold text-primary hover:underline" to="/login">Forgot password?</Link>}
           {failure && (
             <p role="alert" className="field-error">
               {failure}
@@ -123,6 +125,7 @@ export function AuthPage({ signUp = false }) {
         </form>
         {googleClientId && (
           <div className="mt-6 border-t border-border pt-6">
+            <p className="mb-4 text-center text-xs font-medium text-muted-foreground">or continue with</p>
             <GoogleSignIn clientId={googleClientId} onCredential={googleSignIn} busy={busy} />
           </div>
         )}

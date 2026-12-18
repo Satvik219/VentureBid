@@ -1,89 +1,66 @@
 @import 'tailwindcss';
 
+/* VentureBid visual tokens: update this palette to retheme the entire app. */
 :root {
   color-scheme: light;
-  --background: #f8f7fc;
-  --foreground: #111111;
-  --charcoal: #18181b;
+  --background: #faf9ff;
+  --foreground: #0f0a2a;
+  --charcoal: #28243d;
   --card: #ffffff;
-  --muted: #ede9fe;
-  --accent-blue: #e5efff;
-  --accent-rose: #f9e5ef;
-  --muted-foreground: #6b7280;
-  --border: #e5e7eb;
+  --muted: #f3e8ff;
+  --accent-blue: #ecfeff;
+  --accent-rose: #fdf2f8;
+  --muted-foreground: #5d5870;
+  --border: #e7e2f0;
   --primary: #6d28d9;
   --primary-hover: #5b21b6;
-  --secondary: #7c3aed;
-  --deep: #4c1d95;
+  --secondary: #a21caf;
+  --deep: #1e1b4b;
   --primary-foreground: #ffffff;
-  --success: #16a34a;
-  --warning: #d97706;
-  --destructive: #dc2626;
+  --success: #047857;
+  --warning: #b45309;
+  --destructive: #be123c;
+  --cyan: #06b6d4;
+  --pink: #ec4899;
+  --radius-card: 1rem;
+  --shadow-card: 0 14px 36px rgb(49 46 129 / 9%);
+  --shadow-glow: 0 14px 35px rgb(109 40 217 / 18%);
+  --brand-gradient: linear-gradient(110deg, #6d28d9 0%, #a21caf 55%, #ec4899 100%);
   font-family: 'Inter Variable', Inter, system-ui, sans-serif;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-charcoal: var(--charcoal);
-  --color-card: var(--card);
-  --color-muted: var(--muted);
-  --color-accent-blue: var(--accent-blue);
-  --color-accent-rose: var(--accent-rose);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-primary: var(--primary);
-  --color-primary-hover: var(--primary-hover);
-  --color-secondary: var(--secondary);
-  --color-deep: var(--deep);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-destructive: var(--destructive);
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-charcoal: var(--charcoal); --color-card: var(--card); --color-muted: var(--muted);
+  --color-accent-blue: var(--accent-blue); --color-accent-rose: var(--accent-rose);
+  --color-muted-foreground: var(--muted-foreground); --color-border: var(--border);
+  --color-primary: var(--primary); --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary); --color-deep: var(--deep);
+  --color-primary-foreground: var(--primary-foreground); --color-success: var(--success);
+  --color-warning: var(--warning); --color-destructive: var(--destructive);
 }
 
-body {
-  @apply min-w-72 bg-background text-foreground antialiased;
-}
-a,
-button,
-summary {
-  @apply focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-primary;
-}
-section[id],
-div[id],
-h2[id] {
-  scroll-margin-top: 6rem;
-}
-@layer components {
-  .site-container {
-    @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-10;
-  }
-}
-.field {
-  @apply min-h-11 w-full min-w-0 rounded-md border border-[#a8a6b1] bg-card px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary;
-}
-.field::placeholder {
-  @apply text-muted-foreground;
-}
-.field[aria-invalid='true'] {
-  @apply border-destructive;
-}
-.field-error {
-  @apply text-sm text-destructive;
-}
-.text-link {
-  @apply font-semibold text-primary underline-offset-4 hover:underline;
-}
-.card {
-  @apply rounded-lg border border-border bg-card p-5 sm:p-6;
-}
-.auth-layout {
-  @apply grid flex-1 md:grid-cols-[0.85fr_1fr];
-}
-.brand-panel {
-  @apply flex min-w-0 flex-col justify-center bg-deep px-7 py-9 text-white sm:px-12 md:p-14 xl:p-20;
-}
-.auth-content {
-  @apply flex items-center justify-center px-6 py-10 md:py-16;
-}
+body { @apply min-w-72 bg-background text-foreground antialiased; }
+a, button, summary { @apply focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-primary; }
+section[id], div[id], h2[id] { scroll-margin-top: 6rem; }
+.site-container { @apply mx-auto w-full max-w-[1240px] px-5 sm:px-8 lg:px-10; }
+.field { @apply min-h-11 w-full min-w-0 rounded-xl border border-[#a8a6b1] bg-card px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary; }
+.field::placeholder { @apply text-muted-foreground; }
+.field[aria-invalid='true'] { @apply border-destructive; }
+.field-error { @apply text-sm text-destructive; }
+.text-link { @apply font-semibold text-primary underline-offset-4 hover:underline; }
+.card { @apply rounded-2xl border border-border bg-card p-5 sm:p-6; box-shadow: var(--shadow-card); }
+.auth-layout { @apply grid flex-1 md:grid-cols-[0.9fr_1fr]; }
+.brand-panel { @apply relative flex min-w-0 flex-col justify-center overflow-hidden bg-deep px-7 py-9 text-white sm:px-12 md:p-14 xl:p-20; background-image: linear-gradient(135deg,#1e1b4b,#312e81); }
+.auth-content { @apply flex items-center justify-center px-6 py-10 md:py-16; }
+.gradient-text { background: var(--brand-gradient); color: transparent; background-clip: text; }
+.section-kicker { @apply text-xs font-bold uppercase tracking-[.18em] text-primary; }
+.hero-surface { background: linear-gradient(115deg,#f3e8ff 0%,#faf9ff 58%,#fff 100%); }
+.startup-card { transition: transform 240ms ease, box-shadow 240ms ease, border-color 240ms ease; }
+.startup-card:hover { transform: translateY(-5px); border-color: #c4b5fd; box-shadow: 0 20px 42px rgb(109 40 217 / 15%); }
+.nav-link { position: relative; }
+.nav-link::after { content: ''; position: absolute; left: 0; right: 100%; bottom: -8px; height: 2px; border-radius: 99px; background: var(--brand-gradient); transition: right 180ms ease; }
+.nav-link:hover::after, .nav-link[aria-current='page']::after { right: 0; }
+.rise-in { animation: rise-in 650ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }

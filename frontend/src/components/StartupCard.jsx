@@ -22,22 +22,29 @@ export function StartupLogo({ startup, className = '' }) {
 
 export function StartupCard({ startup }) {
   const cover = startup.images?.find((image) => image.kind === 'COVER')?.url;
+  const stageStyle = {
+    EARLY_STAGE: 'bg-amber-50 text-amber-800',
+    PROTOTYPE: 'bg-cyan-50 text-cyan-800',
+    MVP: 'bg-emerald-50 text-emerald-800',
+    REVENUE_GENERATING: 'bg-violet-50 text-violet-800',
+    IDEA: 'bg-rose-50 text-rose-800',
+  }[startup.stage] ?? 'bg-violet-50 text-violet-800';
   return (
-    <article className="flex min-w-0 flex-col rounded-lg border border-border bg-white">
+    <article className="startup-card flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-white">
       {cover && (
         <img src={cover} alt="" loading="lazy" className="h-32 w-full rounded-t-lg object-cover" />
       )}
       <div className="flex flex-1 flex-col p-5">
         <div className="flex min-w-0 items-center gap-3">
-          <StartupLogo startup={startup} className="size-11" />
+          <StartupLogo startup={startup} className="size-12 !rounded-2xl !border-violet-100 !bg-gradient-to-br !from-violet-100 !to-fuchsia-100" />
           <div className="min-w-0">
             <h3 className="break-words text-base font-semibold">{startup.name}</h3>
-            <p className="text-xs text-muted-foreground">{startupIndustries[startup.industry]}</p>
+            <p className="text-xs font-medium text-muted-foreground">{startupIndustries[startup.industry]}</p>
           </div>
         </div>
         <p className="mt-3 line-clamp-2 text-sm leading-6 text-charcoal">{startup.tagline}</p>
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold ${stageStyle}`}>
             <Layers3 size={13} aria-hidden="true" />
             {startupStages[startup.stage]}
           </span>

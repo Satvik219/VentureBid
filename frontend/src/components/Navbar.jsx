@@ -36,7 +36,7 @@ export function Navbar() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-white">
+    <header className="sticky top-0 z-30 border-b border-white/70 bg-white/85 shadow-sm shadow-violet-950/5 backdrop-blur-xl">
       <div className="flex min-h-[68px]">
         <BackNavigation />
         <div className="site-container flex min-w-0 flex-1 items-center justify-between gap-2 max-[374px]:px-2 sm:gap-4">
@@ -49,7 +49,7 @@ export function Navbar() {
                 key={label}
                 to={to}
                 aria-current={location.pathname + location.hash === to ? 'page' : undefined}
-                className="whitespace-nowrap text-sm font-medium text-charcoal hover:text-primary aria-[current=page]:text-primary"
+                className="nav-link whitespace-nowrap text-sm font-medium text-charcoal hover:text-primary aria-[current=page]:text-primary"
               >
                 {label}
               </Link>

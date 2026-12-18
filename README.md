@@ -11,3 +11,7 @@ VentureBid is a marketplace for people building startups and software projects. 
 The project also plans to let authorized investors ask questions about documents that a founder shares, such as a pitch deck or business plan. Funding and partnership offers are non-binding, and acquisitions are simulated.
 
 You can create an account, publish a startup listing, and search public listings by industry or stage. Founders can save drafts, preview listings, and archive them from their dashboard. Offers, auctions, and document Q&A are planned for later phases.
+
+## Run locally
+
+Use Node.js 24 or newer. From the repository root, run `npm install` once, then `npm run dev:local` to start the API and frontend. The frontend is available at `http://127.0.0.1:5173`. Use `npm run build` to create a production frontend build and `npm run lint` for lint checks. See [DESIGN_NOTES.md](DESIGN_NOTES.md) for the frontend structure and the central design tokens.
