@@ -37,7 +37,7 @@ export function LandingPage() {
               onSubmit={search}
               role="search"
               aria-label="Startup discovery"
-              className="mt-7 flex max-w-xl flex-wrap gap-2 rounded-2xl border border-white bg-white/80 p-2 shadow-xl shadow-violet-900/10 backdrop-blur sm:flex-nowrap"
+              className="mt-7 flex max-w-xl flex-wrap gap-2 rounded-2xl border border-violet-200 bg-white/80 p-2 shadow-xl shadow-violet-900/10 backdrop-blur sm:flex-nowrap"
             >
               <label className="relative min-w-[10rem] flex-1">
                 <span className="sr-only">Search startups</span>
