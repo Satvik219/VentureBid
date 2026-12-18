@@ -25,12 +25,15 @@ export function BackNavigation() {
   const label = (
     <>
       <ArrowLeft size={17} aria-hidden="true" />
-      <span className="sr-only sm:not-sr-only">Back</span>
+      <span className="sr-only lg:not-sr-only">Back</span>
     </>
   );
-  const size = 'shrink-0 max-sm:size-11 max-sm:!p-0';
+  const size = 'shrink-0 max-lg:size-11 max-lg:!p-0';
   return (
-    <nav aria-label="Back navigation" className="shrink-0">
+    <nav
+      aria-label="Back navigation"
+      className="flex shrink-0 items-center border-r border-border bg-background px-2 sm:px-4"
+    >
       {canGoBack ? (
         <Button className={size} variant="outline" onClick={() => navigate(-1)}>
           {label}
