@@ -29,7 +29,7 @@ export function SearchFilters({ params, onChange }) {
       role="search"
       aria-label="Filter startups"
       onSubmit={submit}
-      className="rounded-lg border border-border bg-white p-4 sm:p-5"
+      className="rounded-lg border border-border bg-accent-blue p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1 basis-48">

@@ -7,6 +7,8 @@
   --charcoal: #18181b;
   --card: #ffffff;
   --muted: #ede9fe;
+  --accent-blue: #e5efff;
+  --accent-rose: #f9e5ef;
   --muted-foreground: #6b7280;
   --border: #e5e7eb;
   --primary: #6d28d9;
@@ -26,6 +28,8 @@
   --color-charcoal: var(--charcoal);
   --color-card: var(--card);
   --color-muted: var(--muted);
+  --color-accent-blue: var(--accent-blue);
+  --color-accent-rose: var(--accent-rose);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-primary: var(--primary);

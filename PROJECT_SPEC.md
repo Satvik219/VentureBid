@@ -37,7 +37,7 @@ Read this file and [PROGRESS.md](PROGRESS.md) at the start of every future phase
 
 ## Phase 2 implementation
 
-- The marketplace uses the purple, white, and black visual system with locally hosted Inter. Public pages have horizontal navigation, responsive mobile menus, a landing page, startup discovery, public listing details, and How It Works. Signed-in founders have a dashboard, listing editor, and protected previews.
+- The marketplace uses purple, white, and black with locally hosted Inter. Powder blue (`#E5EFFF`) and soft rose (`#F9E5EF`) accent public sections, while purple remains the primary action color. Public pages have horizontal navigation, responsive mobile menus, a landing page, startup discovery, public listing details, and How It Works. Signed-in founders have a dashboard, listing editor, and protected previews.
 - Startup records belong to one user. Drafts default to private. Publishing validates required fields and public visibility. Setting a live listing to private withdraws it to draft. Published listings can be archived and remain available to their owner as read-only previews. Founder reports are identified as such.
 - Listing images are decoded, resized, and stored in Cloudinary as authenticated WebP assets. A founder can upload one logo, one cover, and five screenshots. The API signs time-limited delivery links only after checking listing access.
 - Discovery uses PostgreSQL weighted keyword search with industry, stage, campaign type, recency, sorting, and pagination. Only public published records are discoverable. Development demos are labeled and excluded from production. Campaign filtering has no matching results until real campaigns exist.

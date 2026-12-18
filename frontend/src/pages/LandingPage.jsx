@@ -22,13 +22,13 @@ export function LandingPage() {
 
   return (
     <main>
-      <section className="border-b border-border bg-white">
+      <section className="border-b border-border bg-accent-blue">
         <div className="site-container grid items-center gap-8 py-10 md:grid-cols-[1.02fr_1fr] md:py-14 lg:gap-14 lg:py-16">
           <div className="min-w-0">
             <h1 className="max-w-xl text-[2.25rem] font-semibold leading-[1.08] tracking-[-0.06em] sm:text-[2.9rem] lg:text-[3.4rem]">
               Great ideas deserve their <span className="text-primary">next opportunity.</span>
             </h1>
-            <p className="mt-5 max-w-md text-[15px] leading-7 text-muted-foreground sm:text-base">
+            <p className="mt-5 max-w-md text-[15px] leading-7 text-charcoal sm:text-base">
               Discover startups, learn what their founders are building, and find opportunities in
               funding, partnerships, and acquisitions.
             </p>
@@ -61,14 +61,14 @@ export function LandingPage() {
               </Link>
             </Button>
           </div>
-          <figure className="min-w-0 overflow-hidden rounded-lg border border-border bg-muted">
+          <figure className="min-w-0 rounded-lg border border-white bg-accent-rose p-1.5">
             <img
               src={heroImage}
               alt="Two founders discussing their work at a studio table"
               width="1200"
               height="800"
               fetchPriority="high"
-              className="h-[230px] w-full object-cover sm:h-[300px] lg:h-[355px]"
+              className="h-[230px] w-full rounded-md object-cover sm:h-[300px] lg:h-[355px]"
             />
           </figure>
         </div>
@@ -155,7 +155,7 @@ export function LandingPage() {
             Read how it works <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </div>
-        <div className="rounded-lg bg-muted p-6 sm:p-7">
+        <div className="rounded-lg bg-accent-rose p-6 sm:p-7">
           <FileText size={23} className="text-primary" aria-hidden="true" />
           <h2 className="mt-3 text-xl font-semibold">Ask This Startup</h2>
           <p className="mt-2 text-sm leading-6 text-charcoal">

@@ -22,16 +22,23 @@ export function HowItWorksPage() {
         </Button>
       </div>
       <div className="mt-8 space-y-4">
-        {opportunityTypes.map(({ id, title, explanation, icon: Icon }) => (
+        {opportunityTypes.map(({ id, title, explanation, icon: Icon, surface }) => (
           <section key={id} id={id} className="card">
             <h2 className="flex items-center gap-2 text-xl font-semibold">
-              <Icon size={20} className="text-primary" aria-hidden="true" />
+              <span
+                className={`grid size-9 shrink-0 place-items-center rounded-md text-deep ${surface}`}
+              >
+                <Icon size={20} aria-hidden="true" />
+              </span>
               {title}
             </h2>
             <p className="mt-3 text-sm leading-7 text-charcoal">{explanation}</p>
           </section>
         ))}
-        <section id="ask-this-startup" className="card">
+        <section
+          id="ask-this-startup"
+          className="rounded-lg border border-border bg-accent-rose p-5 sm:p-6"
+        >
           <h2 className="flex items-center gap-2 text-xl font-semibold">
             <FileText size={20} className="text-primary" aria-hidden="true" />
             Ask This Startup
