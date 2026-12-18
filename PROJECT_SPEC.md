@@ -1,0 +1,38 @@
+# VentureBid project specification
+
+**VentureBid – Intelligent Startup Funding, Partnership & Acquisition Marketplace**
+
+Where innovation meets opportunity.
+
+## Product objective
+
+Students, developers, entrepreneurs, and founders can showcase startups and projects, compare competitive funding and partnership proposals, find co-founders and co-owners, and auction transferable software and startup assets through real-time bidding. Authorized investors can ask questions grounded in pitch decks, business plans, financial reports, and technical documentation. Funding and partnership proposals are non-binding. Acquisition and settlements are simulations. Securities transactions, payments, and ownership transfers are outside project scope.
+
+## Architecture and stack
+
+- One React/Vite JavaScript frontend with Tailwind CSS, JavaScript-configured shadcn/ui, React Router DOM, Axios, React Context, React Hook Form, Lucide, Sonner, and Recharts where it adds value.
+- One JavaScript ESM Express modular monolith with Prisma/PostgreSQL, Redis, BullMQ, Socket.IO, Zod, bcrypt, JWT, Google Identity Services and Cloudinary. The BullMQ worker runs from the backend codebase as one separate process. PostgreSQL is authoritative. Redis supports request limiting, caching, and background work.
+- Common campaign infrastructure will support FUNDING, PARTNERSHIP, and ACQUISITION. The LLM has no authority over bidding, campaign selection, ownership, or critical database mutations.
+- Future RAG uses LangChain.js, Gemini and Gemini Embeddings, maintained PDF extraction via PDF.js or compatible library, RecursiveCharacterTextSplitter, pgvector, PostgreSQL full-text search, hybrid retrieval and Reciprocal Rank Fusion.
+- Vitest, Supertest, React Testing Library, Playwright and k6 cover the appropriate layers. Docker, Compose and GitHub Actions support repeatable verification. Target Vercel, Railway or Render, Supabase PostgreSQL, and managed Redis.
+- Source code uses JavaScript and JSX only. The project excludes TypeScript, Next.js, Python, MongoDB, Kafka, Kubernetes, custom ML models, deep learning, and unnecessary microservices.
+
+## Engineering standards
+
+Use meaningful English identifiers, UI text and API responses. Write simple JavaScript with async/await, early returns, small controllers, service-owned business logic, and distinct routes, middleware and validators. Avoid duplication, giant modules, magic numbers and unnecessary abstractions. Keep secrets in environment configuration, preserve security and correctness, and use ESLint and Prettier. Every important module starts with meaningful Roman-script Hinglish comments about purpose, execution time, technology choice, data flow and failure handling. Add Hinglish comments where a design choice needs explanation.
+
+Add normalized models incrementally with real foreign keys, unique constraints, indexes, UTC timestamps, integer paise amounts and integer basis points. Document BigInt JSON serialization. Enable pgvector via a migration when the RAG schema arrives. See [the database plan](docs/database-architecture.md) for all planned models.
+
+## Phase 1 requirements
+
+- One account that can participate as a founder, investor, prospective co-founder or buyer.
+- Email/password registration and login with normalized unique email and bcrypt. Google login verifies signature, issuer, audience, expiry and verified email server-side and issues VentureBid JWTs. Existing account collisions require the original sign-in method.
+- Short-lived bearer access JWT in browser memory and rotating refresh JWT in an HTTP-only cookie. Store hashes only. Support revocation, logout, protected routes and current-user endpoints. Use validated environment settings, secure cookies, exact CORS origins, CSRF checks, Helmet, rate limiting and centralized public errors.
+- Profile name, photo, professional headline, bio, skills, experience, interests and portfolio links. Cloudinary serves uploaded profile photographs.
+- API prefix `/api/v1`, with POST `/auth/register`, `/auth/login`, `/auth/google`, `/auth/refresh`, `/auth/logout`, GET `/auth/me`, GET/PATCH `/users/me`, POST `/users/me/avatar`, and GET `/health` and `/ready`.
+- Provide env examples, Docker and Compose with a pgvector-capable PostgreSQL image and Redis, Prisma migration, local scripts and setup instructions.
+- Execute tests for registration, duplicate email, login, wrong password, JWT verification and expiry, rotation, logout, protected routes, invalid Google credentials, profile ownership, database connectivity, Redis connectivity and migrations. Verify live Google/Cloudinary where credentials exist, otherwise mock the integration boundaries and report the live checks as blocked.
+
+Read this file and [PROGRESS.md](PROGRESS.md) at the start of every future phase. Preserve previously implemented features. Start the next phase only after the user provides its prompt.
+
+After verifying each phase, commit and push the latest shareable files to [Satvik219/Ventura](https://github.com/Satvik219/Ventura). Keep test sources, test runner configs, test results, load-test scripts, local environment files, secrets, and private configuration out of Git. Public `.env.example` templates may be committed with placeholders and local development defaults. Run the full test suite locally and keep the committed CI workflow runnable with the files in Git.

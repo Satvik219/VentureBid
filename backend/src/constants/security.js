@@ -1,0 +1,11 @@
+export const API_PREFIX = '/api/v1';
+export const ACCESS_SECONDS = 10 * 60;
+export const SESSION_SECONDS = 14 * 24 * 60 * 60;
+export const BCRYPT_ROUNDS = 12;
+export const REFRESH_COOKIE = 'venturebid_refresh';
+export const CSRF_HEADER = 'X-VentureBid-Request';
+export const CSRF_VALUE = '1';
+export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+export const MAX_IMAGE_PIXELS = 16_000_000;
+export const AVATAR_SIZE = 512;
+export const SERVICE_TIMEOUT_MS = 3_000;

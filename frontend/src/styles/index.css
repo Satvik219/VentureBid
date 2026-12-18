@@ -1,0 +1,72 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: dark;
+  --background: #111610;
+  --foreground: #f1f5ed;
+  --card: #191f18;
+  --muted: #252f25;
+  --muted-foreground: #a9b8a5;
+  --border: #394536;
+  --primary: #b5f27c;
+  --primary-foreground: #172811;
+  --destructive: #ffaaa2;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+}
+
+body {
+  @apply min-w-72 bg-background text-foreground antialiased;
+}
+button,
+a {
+  @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+}
+.auth-layout {
+  @apply grid min-h-dvh md:grid-cols-2;
+}
+.brand-panel {
+  @apply relative isolate flex flex-col overflow-hidden border-border bg-card px-6 py-6 md:min-h-dvh md:border-r md:px-12 md:py-10 xl:px-16;
+  background-image: radial-gradient(ellipse at 75% 100%, #263922 0%, transparent 70%);
+}
+.brand-panel::after {
+  content: '';
+  @apply pointer-events-none absolute -z-10 inset-0;
+  background-image:
+    linear-gradient(#b5f27c0e 1px, transparent 1px),
+    linear-gradient(90deg, #b5f27c0e 1px, transparent 1px);
+  background-size: 3rem 3rem;
+  mask-image: linear-gradient(transparent 15%, #000);
+}
+.brand-copy {
+  @apply hidden md:my-auto md:block md:pb-16 md:pt-20;
+}
+.auth-content {
+  @apply flex items-center justify-center px-6 py-12 md:py-16;
+}
+.field {
+  @apply w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary;
+}
+.field[aria-invalid='true'] {
+  @apply border-destructive;
+}
+.field-error {
+  @apply text-sm text-destructive;
+}
+.text-link {
+  @apply font-semibold text-primary underline-offset-4 hover:underline;
+}
+.card {
+  @apply rounded-xl border border-border bg-card p-5 sm:p-6;
+}

@@ -1,0 +1,28 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+*.log
+
+# Local test suites, runners, and load checks
+tests/
+__tests__/
+*.test.*
+*.spec.*
+/load-tests/
+/backend/vitest*.config.js
+/frontend/playwright.config.js
+
+# Private configuration and credentials
+.agents/
+.codex/
+.aws/
+.npmrc
+*.key
+*.pem
+*.p12
+*.pfx
