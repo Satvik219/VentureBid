@@ -1,5 +1,7 @@
 # Acquisition auction engine
 
+The same engine serves dedicated [auction rooms](LIVE_AUCTION_PLATFORM.md) and buyer-defined [automatic increments](PROXY_BIDDING.md).
+
 Live Now and Scheduled Auction share this engine. Live Now starts at publication. Scheduled Auction starts through BullMQ and PostgreSQL reconciliation. Open Marketplace uses a separate private negotiation flow. [Selling modes](FLEXIBLE_SELLING_MODES.md) · [Negotiation](OPEN_MARKETPLACE_NEGOTIATION.md)
 
 Phase 4 adds acquisition campaigns to the shared Campaign model. An acquisition campaign describes an existing transferable product or software asset. It is not a listing for an unbuilt idea. Sellers make an ownership declaration; VentureBid does not independently verify title, licensing, or transferability.

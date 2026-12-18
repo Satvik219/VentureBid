@@ -9,6 +9,10 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/MarketStates';
 import { StartupDataRoom } from '@/components/StartupDataRoom';
 import { StartupCard } from '@/components/StartupCard';
+import { WatchButton } from '@/components/Watchlist';
+import { DealComparison } from '@/components/DealComparison';
+import { rupeesToPaise } from '@/lib/acquisition-money';
+import { rupees } from '@/lib/acquisition-marketplace';
 import { useAuth } from '@/hooks/use-auth';
 import { useResource } from '@/hooks/use-resource';
 import { errorMessage, publicRequest } from '@/services/api';
@@ -28,11 +32,16 @@ const percent = (bps) => `${(bps / 100).toFixed(2)}%`;
 
 export function CampaignDirectoryPage({ type }) {
   const config = campaignKinds[type];
-  const { data, error, loading, retry } = useResource(`/campaigns?type=${type}`);
+  const [params] = useSearchParams();
+  const mode =
+    type === 'ACQUISITION' && params.get('mode') === 'OPEN_MARKETPLACE'
+      ? '&sellingMode=OPEN_MARKETPLACE'
+      : '';
+  const { data, error, loading, retry } = useResource(`/campaigns?type=${type}${mode}`);
   return (
     <main className="site-container py-9 sm:py-12">
       <span className="section-kicker">VentureBid marketplace</span>
-      <h1 className="mt-2 text-3xl font-semibold">{config.title}</h1>
+      <h1 className="mt-2 text-3xl font-semibold">{mode ? 'Open to Offers' : config.title}</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         {
           {
@@ -64,20 +73,35 @@ export function CampaignDirectoryPage({ type }) {
   );
 }
 
-export function CampaignDetailPage() {
+export function CampaignDetailPage({ auctionRoom = false }) {
   const { campaignId } = useParams();
+  return <CampaignBody key={campaignId} campaignId={campaignId} auctionRoom={auctionRoom} />;
+}
+
+function CampaignBody({ campaignId, auctionRoom }) {
   const { request, status, getAccessToken } = useAuth();
   const { data, error, loading, retry } = useResource(
     `/campaigns/${campaignId}`,
     status === 'authenticated' ? request : publicRequest,
+    { keepData: true },
   );
+  const auctionResource = useResource(
+    auctionRoom ? `/auctions/${campaignId}` : null,
+    publicRequest,
+    { keepData: true },
+  );
+  const auction = auctionResource.data?.auction;
+  const refreshAuction = auctionResource.retry;
+  const [presence, setPresence] = useState(null);
   const [eventVersion, setEventVersion] = useState(0);
   const retryRef = useRef(retry);
   const latestVersion = useRef(data?.campaign?.version ?? 0);
   retryRef.current = retry;
-  latestVersion.current = data?.campaign?.version ?? latestVersion.current;
+  latestVersion.current = Math.max(data?.campaign?.version ?? 0, latestVersion.current);
   const campaign = data?.campaign;
   const scheduledStart = campaign?.status === 'SCHEDULED' ? campaign.startsAt : null;
+  const activeDeadline =
+    campaign?.status === 'ACTIVE' && campaign.acquisitionDetails && campaign.endsAt;
   useEffect(() => {
     if (!scheduledStart) return undefined;
     const timer = setTimeout(
@@ -87,10 +111,22 @@ export function CampaignDetailPage() {
     return () => clearTimeout(timer);
   }, [scheduledStart, data]);
   useEffect(() => {
+    if (!auctionRoom) return undefined;
+    const timer = setInterval(() => {
+      refreshAuction();
+      if (
+        status !== 'authenticated' ||
+        (activeDeadline && Date.now() >= new Date(activeDeadline).getTime())
+      )
+        retry();
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [auctionRoom, refreshAuction, status, activeDeadline, retry]);
+  useEffect(() => {
     const accessToken = getAccessToken();
     if (!accessToken || !campaignId) return undefined;
     const socket = io(import.meta.env.VITE_SOCKET_URL || window.location.origin, {
-      auth: { accessToken },
+      auth: (callback) => callback({ accessToken: getAccessToken() }),
       withCredentials: true,
     });
     const eventNames = [
@@ -111,42 +147,75 @@ export function CampaignDetailPage() {
       latestVersion.current = event.version;
       setEventVersion((current) => Math.max(current, event.version));
       retryRef.current();
+      if (auctionRoom) refreshAuction();
     };
     socket.on('connect', () => {
       socket.emit('campaign:join', { campaignId });
       retryRef.current();
     });
+    const updatePresence = (event) => {
+      if (event.campaignId === campaignId) setPresence({ campaignId, count: event.count });
+    };
+    socket.on('auction:participant-joined', updatePresence);
+    socket.on('auction:participant-left', updatePresence);
     eventNames.forEach((eventName) => socket.on(eventName, refreshIfNewer));
     return () => {
       socket.emit('campaign:leave', { campaignId });
       eventNames.forEach((eventName) => socket.off(eventName, refreshIfNewer));
       socket.disconnect();
     };
-  }, [campaignId, getAccessToken, status]);
-  if (loading)
+  }, [campaignId, getAccessToken, status, auctionRoom, refreshAuction]);
+  if (loading || (auctionRoom && auctionResource.loading))
     return (
       <main className="site-container py-10">
         <LoadingSkeleton count={1} />
       </main>
     );
-  if (error)
+  if (error || (auctionRoom && auctionResource.error))
     return (
       <main className="site-container py-10">
         <ErrorState
           title="Campaign unavailable"
-          message={errorMessage(error, 'Try again shortly.')}
-          retry={retry}
+          message={errorMessage(error ?? auctionResource.error, 'Try again shortly.')}
+          retry={() => {
+            retry();
+            if (auctionRoom) refreshAuction();
+          }}
         />
       </main>
     );
   if (!campaign) return null;
+  if (
+    auctionRoom &&
+    (campaign.type !== 'ACQUISITION' ||
+      campaign.sellingMode === 'OPEN_MARKETPLACE' ||
+      campaign.status === 'DRAFT')
+  )
+    return (
+      <main className="site-container py-10">
+        <EmptyState
+          title="Auction room unavailable"
+          action={
+            <Button asChild>
+              <Link to={`/campaigns/${campaign.id}`}>View campaign</Link>
+            </Button>
+          }
+        >
+          This campaign does not have a public auction room.
+        </EmptyState>
+      </main>
+    );
+  const auctionLink =
+    campaign.type === 'ACQUISITION' &&
+    campaign.status !== 'DRAFT' &&
+    campaign.sellingMode !== 'OPEN_MARKETPLACE';
   return (
     <main className="site-container py-8 sm:py-10">
       <Link
-        to={campaignKinds[campaign.type]?.link ?? '/explore'}
+        to={auctionRoom ? '/auctions' : (campaignKinds[campaign.type]?.link ?? '/explore')}
         className="text-link inline-flex items-center gap-2 text-sm"
       >
-        <ArrowLeft size={15} /> Back to campaigns
+        <ArrowLeft size={15} /> {auctionRoom ? 'Back to Live Auctions' : 'Back to campaigns'}
       </Link>
       <section className="mt-5 rounded-2xl border border-border bg-white p-6 sm:p-9">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -165,6 +234,7 @@ export function CampaignDetailPage() {
             </p>
           </div>
           {campaign.type !== 'ACQUISITION' && <CampaignClock endsAt={campaign.endsAt} />}
+          {campaign.status !== 'DRAFT' && <WatchButton campaignId={campaign.id} />}
         </div>
         <p className="mt-6 max-w-3xl whitespace-pre-wrap text-sm leading-7 text-charcoal">
           {campaign.description}
@@ -182,17 +252,29 @@ export function CampaignDetailPage() {
         Campaign version {Math.max(campaign.version, eventVersion)} · Updates refresh after
         reconnection.
       </p>
-      <div className="mt-7">
+      <div className="mt-7" id="listing-preview">
         {campaign.sellingMode === 'OPEN_MARKETPLACE' ? (
           <MarketplaceOffersPanel campaign={campaign} onAccepted={retry} />
+        ) : auctionLink && !auctionRoom ? (
+          <Button asChild variant="primary">
+            <Link to={`/auctions/${campaign.id}`}>
+              {campaign.status === 'ACTIVE' ? 'Enter Live Auction' : 'View Auction'}
+            </Link>
+          </Button>
         ) : campaign.type === 'ACQUISITION' ? (
           <div className="space-y-4">
             {campaign.status === 'SCHEDULED' && <ScheduledAuctionReminder campaign={campaign} />}
             <AcquisitionAuctionPanel
-              key={`${campaign.id}:${eventVersion}`}
-              campaign={campaign}
+              key={campaign.id}
+              campaign={auction ? { ...campaign, startup: auction.startup } : campaign}
               serverTime={campaign.serverTime}
               version={eventVersion}
+              room={auctionRoom}
+              participants={
+                presence?.campaignId === campaign.id ? presence.count : auction?.participants
+              }
+              onDeadline={retry}
+              result={auction}
             />
           </div>
         ) : (
@@ -363,43 +445,49 @@ function CampaignTerms({ campaign }) {
 
 function ProposalForm({ campaign, request, existing, onSuccess }) {
   const [busy, setBusy] = useState(false);
+  const funding = campaign.type === 'FUNDING';
+  const room = useResource(funding ? `/startups/${campaign.startupId}/data-room` : null, request);
+  const sheets = room.data?.documents.filter(({ type }) => type === 'TERM_SHEET') ?? [];
   const submit = async (event) => {
     event.preventDefault();
     setBusy(true);
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const asNumber = (key) => Number(form.get(key) || 0);
-    const payload =
-      campaign.type === 'FUNDING'
-        ? {
-            investmentPaise: String(Math.round(asNumber('amount') * 100)),
-            equityBps: Math.round(asNumber('equity') * 100),
-            mentorship: form.get('mentorship'),
-            industryConnections: form.get('connections'),
-            marketingSupport: form.get('marketing'),
-            operationalSupport: form.get('operations'),
-            conditions: form.get('conditions'),
-          }
-        : {
-            skills: String(form.get('skills'))
-              .split(',')
-              .map((value) => value.trim())
-              .filter(Boolean),
-            experience: form.get('experience'),
-            responsibilities: form.get('responsibilities'),
-            weeklyHours: asNumber('hours'),
-            requestedOwnershipBps: Math.round(asNumber('ownership') * 100),
-            motivation: form.get('motivation'),
-            capitalContributionPaise: String(Math.round(asNumber('capital') * 100)),
-            portfolioLinks: String(form.get('portfolio'))
-              .split('\n')
-              .map((value) => value.trim())
-              .filter(Boolean),
-          };
-    const scope = `${campaign.id}:${existing?.id ?? 'new'}`;
-    const fingerprint = await requestFingerprint(payload);
-    const key = getIdempotencyKey(scope, fingerprint);
+    const asPaise = (key) => rupeesToPaise(String(form.get(key) || '0'));
     try {
+      const payload =
+        campaign.type === 'FUNDING'
+          ? {
+              investmentPaise: asPaise('amount'),
+              equityBps: Number(asPaise('equity')),
+              mentorship: form.get('mentorship'),
+              industryConnections: form.get('connections'),
+              marketingSupport: form.get('marketing'),
+              operationalSupport: form.get('operations'),
+              conditions: form.get('conditions'),
+              ...(form.has('termSheetId') && { termSheetId: form.get('termSheetId') || null }),
+            }
+          : {
+              skills: String(form.get('skills'))
+                .split(',')
+                .map((value) => value.trim())
+                .filter(Boolean),
+              experience: form.get('experience'),
+              responsibilities: form.get('responsibilities'),
+              weeklyHours: asNumber('hours'),
+              locationPreference: form.get('location'),
+              requestedOwnershipBps: Number(asPaise('ownership')),
+              motivation: form.get('motivation'),
+              capitalContributionPaise: asPaise('capital'),
+              portfolioLinks: String(form.get('portfolio'))
+                .split('\n')
+                .map((value) => value.trim())
+                .filter(Boolean),
+            };
+      const scope = `${campaign.id}:${existing?.id ?? 'new'}`;
+      const fingerprint = await requestFingerprint(payload);
+      const key = getIdempotencyKey(scope, fingerprint);
       await request(
         existing
           ? `/${campaign.type.toLowerCase()}-proposals/${existing.id}`
@@ -411,12 +499,13 @@ function ProposalForm({ campaign, request, existing, onSuccess }) {
       formElement.reset();
       onSuccess?.();
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not submit the proposal.'));
+      toast.error(
+        errorMessage(error, error.response ? 'Could not submit the proposal.' : error.message),
+      );
     } finally {
       setBusy(false);
     }
   };
-  const funding = campaign.type === 'FUNDING';
   const fields = funding
     ? [
         ['amount', 'Investment (₹)', 'number'],
@@ -432,6 +521,7 @@ function ProposalForm({ campaign, request, existing, onSuccess }) {
         ['experience', 'Relevant experience', 'text'],
         ['responsibilities', 'Proposed responsibilities', 'text'],
         ['hours', 'Weekly hours', 'number'],
+        ['location', 'Location or remote preference', 'text'],
         ['ownership', 'Ownership requested (%)', 'number'],
         ['capital', 'Capital contribution (₹)', 'number'],
         ['motivation', 'Why do you want to partner?', 'text'],
@@ -440,7 +530,7 @@ function ProposalForm({ campaign, request, existing, onSuccess }) {
   const defaultValues = existing
     ? funding
       ? {
-          amount: Number(existing.investmentPaise) / 100,
+          amount: rupees(existing.investmentPaise),
           equity: existing.equityBps / 100,
           mentorship: existing.mentorship,
           connections: existing.industryConnections,
@@ -453,9 +543,8 @@ function ProposalForm({ campaign, request, existing, onSuccess }) {
           experience: existing.experience,
           responsibilities: existing.responsibilities,
           hours: existing.weeklyHours,
-          capital: existing.capitalContributionPaise
-            ? Number(existing.capitalContributionPaise) / 100
-            : 0,
+          location: existing.locationPreference,
+          capital: rupees(existing.capitalContributionPaise),
           ownership: existing.requestedOwnershipBps / 100,
           motivation: existing.motivation,
           portfolio: existing.portfolioLinks?.join('\n'),
@@ -467,6 +556,23 @@ function ProposalForm({ campaign, request, existing, onSuccess }) {
         {existing ? 'Revise your proposal' : 'Submit a proposal'}
       </h2>
       <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2">
+        {funding && sheets.length > 0 && (
+          <label className="sm:col-span-2 text-sm font-medium">
+            Attach a shared term sheet
+            <select
+              className="field mt-1"
+              name="termSheetId"
+              defaultValue={existing?.termSheetId ?? ''}
+            >
+              <option value="">No term sheet attached</option>
+              {sheets.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {fields.map(([name, label, type]) => (
           <label
             key={name}
@@ -605,6 +711,7 @@ function FounderPanel({ campaign, request }) {
           and each participant unless you chose public disclosure.
         </p>
       )}
+      <DealComparison campaign={campaign} proposals={proposals} request={request} />
     </section>
   );
 }

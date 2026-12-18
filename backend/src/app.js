@@ -16,6 +16,9 @@ import { healthRoutes } from './routes/health.js';
 import { userRoutes } from './routes/users.js';
 import { startupRoutes } from './routes/startups.js';
 import { campaignRoutes } from './routes/campaigns.js';
+import { marketplaceRoutes } from './routes/marketplace.js';
+import { createAuctionPresence } from './services/campaigns/auction-presence.js';
+import { notifyConnectedUser } from './services/notification-delivery.js';
 import { createAccountService } from './services/auth/accounts.js';
 import { createGoogleVerifier } from './services/auth/google.js';
 import { createPasswordResetService } from './services/auth/password-resets.js';
@@ -49,6 +52,7 @@ export function createApp({
   storage,
   startupStorage = createStartupStorage(env),
   documentStorage = createPrivateDocumentStorage(env),
+  auctionPresence = createAuctionPresence(),
   gemini = createGemini(env),
   enqueueDocuments = async () => {},
   checks,
@@ -129,7 +133,12 @@ export function createApp({
   app.use(
     `${API_PREFIX}/startups`,
     startupRoutes({
-      discovery: createStartupDiscovery(database, startupStorage, env.NODE_ENV !== 'production'),
+      discovery: createStartupDiscovery(
+        database,
+        startupStorage,
+        env.NODE_ENV !== 'production',
+        gemini,
+      ),
       startups: createStartupService(database, startupStorage),
       images: createStartupImages(database, startupStorage, env.STARTUP_MAX_SCREENSHOTS),
       media: env,
@@ -138,6 +147,9 @@ export function createApp({
       mutationLimit: limiter('startup-mutations', 15, 90),
     }),
   );
+  const includeDemos = env.NODE_ENV !== 'production';
+  const chat = createStartupChat({ database, gemini, env });
+  const marketplace = createMarketplaceOfferService(database, documentStorage, includeDemos);
   app.use(
     API_PREFIX,
     dataRoomRoutes({
@@ -145,9 +157,10 @@ export function createApp({
         database,
         storage: documentStorage,
         enqueue: enqueueDocuments,
+        notifyConnected: (userId) => notifyConnectedUser(redis, userId),
         env,
       }),
-      chat: createStartupChat({ database, gemini, env }),
+      chat,
       protect,
       maxBytes: env.DOCUMENT_MAX_BYTES ?? 10 * 1024 * 1024,
       mutationLimit: limiter('data-room-mutations', 15, 45),
@@ -160,11 +173,24 @@ export function createApp({
       campaigns: createCampaignService(database, startupStorage, env.NODE_ENV !== 'production'),
       proposals: createProposalService(database),
       acquisitions: createAcquisitionService(database),
-      marketplace: createMarketplaceOfferService(database, documentStorage, env.NODE_ENV !== 'production'),
+      marketplace,
       database,
       protect,
       optionalProtect: authenticateOptional(sessions),
       mutationLimit: limiter('campaign-mutations', 15, 90),
+    }),
+  );
+  app.use(
+    API_PREFIX,
+    marketplaceRoutes({
+      database,
+      storage: startupStorage,
+      marketplace,
+      chat,
+      protect,
+      presence: auctionPresence,
+      includeDemos,
+      comparisonLimit: limiter('deal-comparison', 1, 10),
     }),
   );
   app.use(notFound, handleError);

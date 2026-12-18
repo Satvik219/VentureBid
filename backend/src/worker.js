@@ -9,6 +9,7 @@ import { runCampaignJob, scheduleCampaignMaintenance } from './services/campaign
 import { createDataRoomJobs, documentQueueName } from './services/data-room/jobs.js';
 import { createGemini } from './services/data-room/gemini.js';
 import { createPrivateDocumentStorage } from './services/data-room/private-documents.js';
+import { notifyConnectedUser } from './services/notification-delivery.js';
 
 const QUEUE_NAME = 'venturebid-maintenance';
 const JOB_NAME = 'purge-expired-sessions';
@@ -20,6 +21,7 @@ const queue = new Queue(QUEUE_NAME, { connection });
 // PDF parsing aur provider retries campaign deadlines ko delay nahi karte.
 const documentQueue = new Queue(documentQueueName, { connection });
 const documents = createDataRoomJobs({
+  notifyConnected: (userId) => notifyConnectedUser(connection, userId),
   database,
   queue: documentQueue,
   storage: createPrivateDocumentStorage(env),

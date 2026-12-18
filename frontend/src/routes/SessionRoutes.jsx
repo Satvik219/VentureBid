@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
+import { WatchlistProvider } from '@/components/Watchlist';
+import { LiveAuctionsPage } from '@/pages/LiveAuctionsPage';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
@@ -58,98 +60,102 @@ function RouteScroll() {
 
 export function SessionRoutes() {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <RouteScroll />
-      <Navbar />
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/explore" element={<ExplorePage />} />
-        <Route path="/how-it-works" element={<HowItWorksPage />} />
-        <Route path="/funding" element={<CampaignDirectoryPage type="FUNDING" />} />
-        <Route path="/partnerships" element={<CampaignDirectoryPage type="PARTNERSHIP" />} />
-        <Route path="/acquisitions" element={<CampaignDirectoryPage type="ACQUISITION" />} />
-        <Route path="/campaigns/:campaignId" element={<CampaignDetailPage />} />
-        <Route
-          path="/startups/:startupId/campaigns/new"
-          element={
-            <ProtectedRoute>
-              <CreateCampaignPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/login" element={<GuestRoute />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/register" element={<GuestRoute signUp />} />
-        <Route
-          path="/profile"
-          element={
-            <ProtectedRoute>
-              <ProfileRoute />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/startups/new"
-          element={
-            <ProtectedRoute>
-              <StartupEditorPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/startups/:startupId" element={<StartupDetailsPage />} />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <DashboardPage key="overview" />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/dashboard/startups"
-          element={
-            <ProtectedRoute>
-              <DashboardPage key="list" list />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/dashboard/acquisition-offers"
-          element={
-            <ProtectedRoute>
-              <AcquisitionOfferDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/dashboard/startups/:startupId/preview"
-          element={
-            <ProtectedRoute>
-              <StartupDetailsPage preview />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/dashboard/startups/:startupId/edit"
-          element={
-            <ProtectedRoute>
-              <StartupEditorPage editing />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="*"
-          element={
-            <main className="site-container py-12">
-              <h1 className="text-2xl font-semibold">Page not found</h1>
-              <Button asChild className="mt-4">
-                <Link to="/explore">Explore Startups</Link>
-              </Button>
-            </main>
-          }
-        />
-      </Routes>
-      <Footer />
-    </div>
+    <WatchlistProvider>
+      <div className="flex min-h-dvh flex-col">
+        <RouteScroll />
+        <Navbar />
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/how-it-works" element={<HowItWorksPage />} />
+          <Route path="/funding" element={<CampaignDirectoryPage type="FUNDING" />} />
+          <Route path="/partnerships" element={<CampaignDirectoryPage type="PARTNERSHIP" />} />
+          <Route path="/acquisitions" element={<CampaignDirectoryPage type="ACQUISITION" />} />
+          <Route path="/auctions" element={<LiveAuctionsPage />} />
+          <Route path="/auctions/:campaignId" element={<CampaignDetailPage auctionRoom />} />
+          <Route path="/campaigns/:campaignId" element={<CampaignDetailPage />} />
+          <Route
+            path="/startups/:startupId/campaigns/new"
+            element={
+              <ProtectedRoute>
+                <CreateCampaignPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/login" element={<GuestRoute />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/register" element={<GuestRoute signUp />} />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <ProfileRoute />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/startups/new"
+            element={
+              <ProtectedRoute>
+                <StartupEditorPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/startups/:startupId" element={<StartupDetailsPage />} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardPage key="overview" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/startups"
+            element={
+              <ProtectedRoute>
+                <DashboardPage key="list" list />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/acquisition-offers"
+            element={
+              <ProtectedRoute>
+                <AcquisitionOfferDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/startups/:startupId/preview"
+            element={
+              <ProtectedRoute>
+                <StartupDetailsPage preview />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/startups/:startupId/edit"
+            element={
+              <ProtectedRoute>
+                <StartupEditorPage editing />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="*"
+            element={
+              <main className="site-container py-12">
+                <h1 className="text-2xl font-semibold">Page not found</h1>
+                <Button asChild className="mt-4">
+                  <Link to="/explore">Explore Startups</Link>
+                </Button>
+              </main>
+            }
+          />
+        </Routes>
+        <Footer />
+      </div>
+    </WatchlistProvider>
   );
 }

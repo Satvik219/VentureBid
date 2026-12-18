@@ -195,6 +195,7 @@ export const fundingProposalSchema = z.strictObject({
   marketingSupport: shortText(2000).default(''),
   operationalSupport: shortText(2000).default(''),
   conditions: shortText(3000).default(''),
+  termSheetId: z.uuid().nullable().optional(),
 });
 
 export const partnershipProposalSchema = z.strictObject({
@@ -202,6 +203,7 @@ export const partnershipProposalSchema = z.strictObject({
   experience: shortText(2000).default(''),
   responsibilities: shortText(3000).min(5),
   weeklyHours: z.number().int().min(1).max(168),
+  locationPreference: shortText(160).optional(),
   capitalContributionPaise: optionalPaise,
   requestedOwnershipBps: bps,
   motivation: shortText(2000).min(10),
@@ -209,7 +211,10 @@ export const partnershipProposalSchema = z.strictObject({
 });
 
 export const manualBidSchema = z.strictObject({ amountPaise: acquisitionPaise });
-export const proxyBidSchema = z.strictObject({ maximumPaise: acquisitionPaise });
+export const proxyBidSchema = z.strictObject({
+  maximumPaise: acquisitionPaise,
+  incrementPaise: acquisitionPaise.optional(),
+});
 
 export const campaignListSchema = z.strictObject({
   type: z.enum(['FUNDING', 'PARTNERSHIP', 'ACQUISITION']).optional(),
@@ -217,6 +222,7 @@ export const campaignListSchema = z.strictObject({
     .enum(['DRAFT', 'SCHEDULED', 'ACTIVE', 'CLOSED', 'SELECTED', 'CANCELLED', 'NO_DEAL'])
     .optional(),
   startupId: z.uuid().optional(),
+  sellingMode: z.enum(['LIVE_NOW', 'SCHEDULED_AUCTION', 'OPEN_MARKETPLACE']).optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
   limit: z.coerce.number().int().min(1).max(24).default(12),
 });

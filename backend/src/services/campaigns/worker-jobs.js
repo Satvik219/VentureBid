@@ -1,6 +1,7 @@
 // BullMQ scheduled jobs aur reconciliation campaign dates ko recover karte hain.
 // Outbox row PostgreSQL transaction ke baad Redis aur Socket.IO event me forward hoti hai.
 import { createAcquisitionService } from './acquisitions.js';
+import { auctionAudience } from './auction-audience.js';
 import { expireAcquisitionOffers } from './marketplace-offers.js';
 const RECONCILE_JOB = 'reconcile-campaigns';
 const OUTBOX_JOB = 'dispatch-campaign-outbox';
@@ -119,12 +120,17 @@ async function transitionDueCampaigns(database, queue) {
   }
 
   const endingSoon = await database.$queryRaw`
-    SELECT id, founder_id, ends_at, version FROM campaigns
+    SELECT id, founder_id, ends_at, version, type FROM campaigns
     WHERE status = 'ACTIVE' AND ends_at > clock_timestamp()
       AND ends_at <= clock_timestamp() + interval '24 hours'
+      AND NOT EXISTS (SELECT 1 FROM outbox_events WHERE dedupe_key = 'ending-soon:' || campaigns.id::text)
     ORDER BY ends_at LIMIT 100
   `;
   for (const campaign of endingSoon) {
+    const recipients =
+      campaign.type === 'ACQUISITION'
+        ? [...new Set([campaign.founder_id, ...(await auctionAudience(database, campaign.id))])]
+        : [campaign.founder_id];
     await database.outboxEvent.createMany({
       data: [
         {
@@ -134,6 +140,7 @@ async function transitionDueCampaigns(database, queue) {
           payload: {
             campaignId: campaign.id,
             founderId: campaign.founder_id,
+            notificationUserIds: recipients,
             version: campaign.version,
             endsAt: campaign.ends_at.toISOString(),
           },
@@ -264,7 +271,13 @@ async function dispatchOutbox(database, redis, queue) {
     const event = await claimOutboxEvent(database);
     if (!event) break;
     try {
-      if (event.type.startsWith('acquisition-offer:') || event.type === 'auction:starting-soon') {
+      if (
+        event.payload.notificationUserIds &&
+        (event.type.startsWith('acquisition-offer:') ||
+          event.type.startsWith('auction:') ||
+          event.type.startsWith('data-room:') ||
+          event.type.endsWith(':not-selected'))
+      ) {
         await dispatchPrivateEvent(database, redis, event);
         continue;
       }

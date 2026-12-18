@@ -28,7 +28,13 @@ const accessSelect = {
 };
 const readOnlyDemo = () => new AppError(409, 'DEMO_READ_ONLY', 'This demo data room is read-only.');
 
-export function createDataRoom({ database, storage, enqueue, env }) {
+export function createDataRoom({
+  database,
+  storage,
+  enqueue,
+  env,
+  notifyConnected = async () => {},
+}) {
   const includeDemos = env.NODE_ENV !== 'production';
   const docWhere = (userId) => authorizedDocumentWhere(userId, includeDemos);
   const room = (startupId, userId, db = database) => getRoom(db, startupId, userId, includeDemos);
@@ -77,12 +83,26 @@ export function createDataRoom({ database, storage, enqueue, env }) {
       if (startup.isDemo) throw readOnlyDemo();
       if (startup.ownerId === userId)
         throw new AppError(409, 'OWNER_ACCESS', 'You already own this data room.');
-      return database.dataRoomAccess.upsert({
-        where: { startupId_userId: { startupId, userId } },
-        create: { startupId, userId },
-        update: {},
-        select: { id: true, status: true },
+      const access = await database.$transaction(async (tx) => {
+        const entry = await tx.dataRoomAccess.upsert({
+          where: { startupId_userId: { startupId, userId } },
+          create: { startupId, userId },
+          update: {},
+          select: { id: true, status: true },
+        });
+        await tx.notification.createMany({
+          data: {
+            userId: startup.ownerId,
+            type: 'data-room:access-requested',
+            dedupeKey: `data-room-access:${entry.id}:requested`,
+            payload: { startupId },
+          },
+          skipDuplicates: true,
+        });
+        return entry;
       });
+      await notifyConnected(startup.ownerId);
+      return access;
     },
     async requests(startupId, userId) {
       const startup = await room(startupId, userId);
@@ -96,10 +116,10 @@ export function createDataRoom({ database, storage, enqueue, env }) {
       });
     },
     async decide(requestId, userId, status) {
-      return database.$transaction(async (tx) => {
+      const result = await database.$transaction(async (tx) => {
         const request = await tx.dataRoomAccess.findFirst({
           where: { id: requestId, startup: { ownerId: userId, isDemo: false } },
-          select: { startupId: true },
+          select: { startupId: true, userId: true },
         });
         if (!request)
           throw new AppError(404, 'ACCESS_REQUEST_NOT_FOUND', 'Access request not found.');
@@ -111,8 +131,24 @@ export function createDataRoom({ database, storage, enqueue, env }) {
         });
         if (!changed.count)
           throw new AppError(409, 'ACCESS_STATUS_CHANGED', 'This request has already changed.');
-        return tx.dataRoomAccess.findUnique({ where: { id: requestId }, select: accessSelect });
+        await tx.notification.create({
+          data: {
+            userId: request.userId,
+            type: `data-room:access-${status.toLowerCase()}`,
+            dedupeKey: `data-room-access:${requestId}:${status}`,
+            payload: { startupId: request.startupId },
+          },
+        });
+        return {
+          requestor: request.userId,
+          access: await tx.dataRoomAccess.findUnique({
+            where: { id: requestId },
+            select: accessSelect,
+          }),
+        };
       });
+      await notifyConnected(result.requestor);
+      return result.access;
     },
     async upload(startupId, userId, file, input) {
       const startup = await room(startupId, userId);

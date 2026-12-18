@@ -152,10 +152,11 @@ export function createCampaignService(database, storage, includeDemos = true) {
   }
 
   return {
-    async list({ type, status, startupId, page, limit }, userId) {
+    async list({ type, status, startupId, sellingMode, page, limit }, userId) {
       const where = {
         ...(!includeDemos && { startup: { isDemo: false } }),
         ...(type && { type }),
+        ...(sellingMode && { sellingMode }),
         ...(startupId && { startupId }),
         ...(status && { status }),
         ...(userId
@@ -636,6 +637,8 @@ export function createCampaignService(database, storage, includeDemos = true) {
               capitalContributionPaise: terms.capitalContributionPaise.toString(),
             }),
           };
+          if ((isFounder || own) && /^[0-9a-f-]{36}$/i.test(safeTerms.termSheetKey ?? ''))
+            safeTerms.termSheetId = safeTerms.termSheetKey;
           delete safeTerms.termSheetKey;
           delete safeTerms.supportingDocumentKey;
           if (!isFounder && !own) {

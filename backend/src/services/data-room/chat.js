@@ -123,7 +123,7 @@ export function createStartupChat({ database, gemini, env }) {
   }
   return {
     history,
-    async ask(startupId, userId, question) {
+    async ask(startupId, userId, question, documentIds) {
       await room(startupId, userId);
       if (!gemini.configured)
         throw new AppError(503, 'GEMINI_UNAVAILABLE', 'Document AI is not configured.');
@@ -133,12 +133,13 @@ export function createStartupChat({ database, gemini, env }) {
           startupId,
           status: 'READY',
           allowAi: true,
+          ...(documentIds && { id: { in: documentIds } }),
         },
       });
       let answer = insufficient();
       let contextDocumentIds = [];
       if (available) {
-        const recent = await history(startupId, userId);
+        const recent = documentIds ? [] : await history(startupId, userId);
         let vector;
         try {
           vector = await gemini.embedQuery(question);
@@ -154,6 +155,7 @@ export function createStartupChat({ database, gemini, env }) {
           model: gemini.embeddingModel,
           dimension: gemini.dimension,
           limit: 18,
+          documentIds,
         });
         const combined = fuseRankings([semantic, keyword], env.RAG_RRF_CONSTANT);
         const candidates = combined.slice(0, 6);

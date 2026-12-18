@@ -27,7 +27,14 @@ export function enqueueDocument(queue, name, id) {
   );
 }
 
-export function createDataRoomJobs({ database, queue, storage, gemini, env }) {
+export function createDataRoomJobs({
+  database,
+  queue,
+  storage,
+  gemini,
+  env,
+  notifyConnected = async () => {},
+}) {
   async function notify(tx, document, status) {
     const key = 'document:' + document.id + ':' + status;
     await tx.notification.upsert({
@@ -85,7 +92,7 @@ export function createDataRoomJobs({ database, queue, storage, gemini, env }) {
         );
       }
 
-      await database.$transaction(async (tx) => {
+      const notified = await database.$transaction(async (tx) => {
         const status = rows.length ? 'READY' : 'NEEDS_OCR';
         const updated = await tx.startupDocument.updateMany({
           where: processingWhere,
@@ -108,7 +115,9 @@ export function createDataRoomJobs({ database, queue, storage, gemini, env }) {
           `;
         }
         await notify(tx, document, status);
+        return true;
       });
+      if (notified) await notifyConnected(document.uploaderId);
     } catch (error) {
       const publicCode = [
         'INVALID_PDF',
@@ -133,7 +142,7 @@ export function createDataRoomJobs({ database, queue, storage, gemini, env }) {
           code: publicCode,
           reason: error.code ?? error.name,
         });
-      await database.$transaction(async (tx) => {
+      const notified = await database.$transaction(async (tx) => {
         const updated = await tx.startupDocument.updateMany({
           where: processingWhere,
           data: {
@@ -142,8 +151,12 @@ export function createDataRoomJobs({ database, queue, storage, gemini, env }) {
             errorCode: publicCode,
           },
         });
-        if (final && updated.count) await notify(tx, document, 'FAILED');
+        if (final && updated.count) {
+          await notify(tx, document, 'FAILED');
+          return true;
+        }
       });
+      if (notified) await notifyConnected(document.uploaderId);
       if (!final) throw new Error(publicCode, { cause: error });
     }
   }

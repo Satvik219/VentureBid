@@ -16,7 +16,7 @@ function keywordQuery(question) {
 
 export async function retrieveRankings(
   database,
-  { startupId, userId, includeDemos, question, vector, model, dimension, limit },
+  { startupId, userId, includeDemos, question, vector, model, dimension, limit, documentIds },
 ) {
   return database.$transaction(
     async (tx) => {
@@ -28,6 +28,7 @@ export async function retrieveRankings(
       LEFT JOIN data_room_access gr ON gr.startup_id=s.id AND gr.user_id=${userId}::uuid AND gr.status='APPROVED'
       WHERE ${authorizedChunksSql(startupId, userId, includeDemos)}
       AND c.embedding_model=${model} AND c.embedding_dimension=${dimension}
+      ${documentIds?.length ? Prisma.sql`AND d.id IN (${Prisma.join(documentIds.map((id) => Prisma.sql`${id}::uuid`))})` : Prisma.empty}
     `;
       const fields = Prisma.sql`c.id AS "chunkId", d.id AS "documentId", d.name AS "documentName", d.type AS "documentType", c.page_number AS "pageNumber", c.content`;
       const query = keywordQuery(question);

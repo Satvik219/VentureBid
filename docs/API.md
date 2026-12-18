@@ -1,5 +1,22 @@
 # API reference
 
+## Phase 7 routes
+
+| Endpoint | Purpose |
+| --- | --- |
+| GET /auctions/live, /auctions/upcoming, /auctions/closed | Search and filter by status, industry, stage, dates, starting price and current bid. Price bounds are paise strings. |
+| GET /auctions/:campaignId and /auctions/:campaignId/participants | Public room metadata and approximate distinct viewers |
+| PUT /campaigns/:campaignId/proxy-bid | Existing private proxy maximum accepts optional incrementPaise |
+| POST /campaigns/:campaignId/compare-proposals | Founder-only comparison of two to six proposalIds and an optional term-sheet question |
+| GET, POST /watchlist and DELETE /watchlist/:id | Manage the caller's saved startupId or campaignId records |
+| GET /notifications and PATCH /notifications/:id/read or /notifications/read-all | Private feed with unread count and read controls |
+| GET /dashboard/overview, /dashboard/my-startups, /dashboard/my-campaigns, /dashboard/my-proposals | Owner and participant activity |
+| GET /dashboard/my-bids, /dashboard/my-active-auctions, /dashboard/my-proxy-bids, /dashboard/my-acquisition-offers, /dashboard/selected-deals | Private auction and negotiation activity |
+
+Startup discovery also accepts sellingMode, campaignStatus, fundingMin, fundingMax, priceMin, priceMax, ending=1, and semantic=1.
+
+Funding proposal submissions and revisions can include termSheetId for a PDF shared with that investor in the campaign's Data Room.
+
 ## Flexible acquisitions
 
 - `POST /startups/:startupId/acquisition-campaigns` creates a draft with `sellingMode`, `title`, `description`, and transfer asset `details`. Required asset fields are included assets, seller rights, license terms, source code availability, demo and documentation URLs, business model, market research, transfer conditions, and the seller declaration.

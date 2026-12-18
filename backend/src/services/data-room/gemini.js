@@ -20,6 +20,7 @@ const systemPrompt = [
   'Do not invent metrics, valuations, market sizes, dates, customers or citations. Say which information is missing. If nothing establishes an answer, use insufficient_evidence.',
   'Keep the original scale and units for figures. For each numerical claim include its figure within the cited exact quote.',
   'Cite exact quotes from the matching chunks. Each factual claim must have reasonably supporting evidence. Do not cite unrelated or misleading excerpts.',
+  'Describe documented terms without providing legal or financial advice or recommending a deal.',
   'Offer up to four relevant follow-up questions. Use plain text in the answer.',
 ].join(' ');
 

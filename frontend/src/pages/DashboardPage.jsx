@@ -14,31 +14,7 @@ import { useResource } from '@/hooks/use-resource';
 import { errorMessage } from '@/services/api';
 import { startupStages, startupStatuses } from '../../../shared/startup-options.js';
 import { CampaignNotifications } from '@/pages/AcquisitionMarketplace';
-
-const pendingFeatures = [
-  [
-    'my-campaigns',
-    'My Campaigns',
-    'Create a campaign once funding, partnership, and acquisition tools are available.',
-  ],
-  [
-    'my-funding',
-    'My Funding Proposals',
-    'Funding proposals will appear here when funding campaigns launch.',
-  ],
-  [
-    'my-partnerships',
-    'My Partnership Proposals',
-    'Partnership proposals will appear here when partner campaigns launch.',
-  ],
-  ['my-bids', 'My Acquisition Bids', 'Track bids here once simulated auctions are available.'],
-  [
-    'selected-deals',
-    'Selected Deals',
-    'Selected offers will be available when campaigns can receive proposals.',
-  ],
-  ['watchlist', 'Watchlist', 'Saving startups to a watchlist is planned for a later phase.'],
-];
+import { DashboardActivity } from '@/pages/DashboardActivity';
 
 export function DashboardPage({ list = false }) {
   const { user, request, signOut } = useAuth();
@@ -226,19 +202,7 @@ export function DashboardPage({ list = false }) {
           )
         )}
         {!list && <CampaignNotifications />}
-        {!list && (
-          <section className="mt-8">
-            <h2 className="text-xl font-semibold">Marketplace activity</h2>
-            <dl className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-white">
-              {pendingFeatures.map(([id, label, content]) => (
-                <div id={id} key={id} className="px-4 py-3">
-                  <dt className="text-sm font-semibold">{label}</dt>
-                  <dd className="mt-1 text-sm text-muted-foreground">{content}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
+        {!list && <DashboardActivity />}
       </div>
       {archive && (
         <ConfirmationDialog

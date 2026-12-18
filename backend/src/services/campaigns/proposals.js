@@ -1,6 +1,7 @@
 // Proposal writes serialize on campaign row and commit with idempotency plus outbox.
 // Row lock race conditions rokta hai; Idempotency-Key retry me same mutation replay karta hai.
 import { AppError } from '../../utils/app-error.js';
+import { authorizedDocumentWhere } from '../data-room/permissions.js';
 import { runIdempotent } from './idempotency.js';
 
 const notFound = () => new AppError(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found.');
@@ -12,6 +13,22 @@ const toJsonTerms = (terms) =>
       typeof value === 'bigint' ? value.toString() : value,
     ]),
   );
+
+async function requireTermSheet(tx, id, startupId, userId) {
+  if (!id) return;
+  const document = await tx.startupDocument.findFirst({
+    where: {
+      ...authorizedDocumentWhere(userId, true),
+      id,
+      startupId,
+      type: 'TERM_SHEET',
+      restrictedUserId: userId,
+    },
+    select: { id: true },
+  });
+  if (!document)
+    throw new AppError(404, 'TERM_SHEET_NOT_FOUND', 'The selected term sheet is unavailable.');
+}
 
 export function createProposalService(database) {
   async function lockCampaign(tx, campaignId) {
@@ -44,6 +61,7 @@ export function createProposalService(database) {
                 'This campaign is not accepting proposals.',
               );
             if (type === 'FUNDING') {
+              await requireTermSheet(tx, input.termSheetId, campaign.startup_id, userId);
               const details = await tx.fundingCampaignDetails.findUnique({ where: { campaignId } });
               if (
                 !details ||
@@ -67,7 +85,7 @@ export function createProposalService(database) {
                   marketingSupport: input.marketingSupport,
                   operationalSupport: input.operationalSupport,
                   conditions: input.conditions,
-                  termSheetKey: input.termSheetKey,
+                  termSheetKey: input.termSheetId,
                 },
               });
               await tx.proposalRevision.create({
@@ -180,9 +198,14 @@ export function createProposalService(database) {
           if (campaign.status !== 'ACTIVE' || campaign.ends_at <= now || row.status !== 'ACTIVE')
             throw conflict('PROPOSAL_CLOSED', 'This proposal can no longer be revised.');
           const previous = await tx[model].findUnique({ where: { id: proposalId } });
+          const { termSheetId, ...termsInput } = input;
           const data =
             type === 'FUNDING'
-              ? { ...input, investmentPaise: BigInt(input.investmentPaise) }
+              ? {
+                  ...termsInput,
+                  investmentPaise: BigInt(input.investmentPaise),
+                  ...(termSheetId !== undefined && { termSheetKey: termSheetId }),
+                }
               : {
                   ...input,
                   capitalContributionPaise:
@@ -191,6 +214,7 @@ export function createProposalService(database) {
                       : BigInt(input.capitalContributionPaise),
                 };
           if (type === 'FUNDING') {
+            await requireTermSheet(tx, termSheetId, campaign.startup_id, userId);
             const terms = await tx.fundingCampaignDetails.findUnique({ where: { campaignId } });
             if (data.investmentPaise < terms.minimumPaise || data.equityBps > terms.maxEquityBps)
               throw new AppError(
@@ -274,6 +298,11 @@ export function createProposalService(database) {
       );
       if (!proposal || proposal.status !== 'ACTIVE')
         throw conflict('PROPOSAL_NOT_SELECTABLE', 'Choose an active proposal.');
+      const recipient = type === 'FUNDING' ? 'investorId' : 'candidateId';
+      const remaining = await tx[model].findMany({
+        where: { campaignId, status: 'ACTIVE', id: { not: proposalId } },
+        select: { [recipient]: true },
+      });
       await tx[model].updateMany({
         where: { campaignId, status: 'ACTIVE' },
         data: { status: 'WITHDRAWN' },
@@ -303,6 +332,15 @@ export function createProposalService(database) {
           payload: { campaignId, proposalId },
         },
       });
+      if (remaining.length)
+        await tx.outboxEvent.create({
+          data: {
+            type: `${type.toLowerCase()}:not-selected`,
+            aggregateId: campaignId,
+            dedupeKey: `proposal-not-selected:${campaignId}`,
+            payload: { notificationUserIds: remaining.map((row) => row[recipient]) },
+          },
+        });
       return { campaignId, status: 'SELECTED', selectedProposalId: proposalId, binding: false };
     });
   }

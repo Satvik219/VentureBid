@@ -2,6 +2,7 @@
 // Bid, proxy result, deadline, version, idempotency aur outbox ek ACID transaction me commit hote hain.
 import { AppError } from '../../utils/app-error.js';
 import { runIdempotent } from './idempotency.js';
+import { auctionAudience } from './auction-audience.js';
 
 const WINDOW_MS = 30_000;
 const EXTENSION_MS = 60_000;
@@ -55,7 +56,7 @@ function assertCanParticipate({ campaign, now, userId }) {
 
 function contendersFor({ proxies, details, manual, standingPriority }) {
   const byBidder = new Map();
-  const add = (bidderId, maximumPaise, registrationOrder, source) => {
+  const add = (bidderId, maximumPaise, registrationOrder, source, incrementPaise = null) => {
     const current = byBidder.get(bidderId);
     if (!current) {
       byBidder.set(bidderId, {
@@ -63,6 +64,7 @@ function contendersFor({ proxies, details, manual, standingPriority }) {
         maximumPaise,
         registrationOrder,
         source,
+        incrementPaise,
         manual: source === 'MANUAL',
       });
       return;
@@ -75,7 +77,13 @@ function contendersFor({ proxies, details, manual, standingPriority }) {
   };
 
   for (const proxy of proxies)
-    add(proxy.bidder_id, proxy.maximum_paise, proxy.registration_order, 'PROXY');
+    add(
+      proxy.bidder_id,
+      proxy.maximum_paise,
+      proxy.registration_order,
+      'PROXY',
+      proxy.increment_paise,
+    );
   if (details.highest_bidder_id)
     add(details.highest_bidder_id, details.current_bid_paise, standingPriority, 'STANDING');
   if (manual) add(manual.bidderId, manual.amountPaise, manual.registrationOrder, 'MANUAL');
@@ -90,7 +98,7 @@ function contendersFor({ proxies, details, manual, standingPriority }) {
 
 async function resolveCurrent(tx, { campaign, details, manual }) {
   const proxies = await tx.$queryRaw`
-    SELECT bidder_id, maximum_paise, registration_order FROM proxy_bids
+    SELECT bidder_id, maximum_paise, increment_paise, registration_order FROM proxy_bids
     WHERE campaign_id = ${campaign.id}::uuid AND active = TRUE
     ORDER BY maximum_paise DESC, registration_order ASC, bidder_id ASC
   `;
@@ -103,19 +111,25 @@ async function resolveCurrent(tx, { campaign, details, manual }) {
     standingPriority = firstBid?.registration_order ?? 0n;
   }
   const contenders = contendersFor({ proxies, details, manual, standingPriority });
-  if (!contenders.length) return null;
-  const leader = contenders[0];
-  const runnerUp = contenders[1];
+  // Naya leader public minimum paar kare. Private limit ya increment room ko nahi milta.
+  const eligible = contenders.filter(
+    (bidder) =>
+      bidder.bidderId === details.highest_bidder_id || bidder.maximumPaise >= nextAmount(details),
+  );
+  if (!eligible.length) return null;
+  const leader = eligible[0];
+  const runnerUp = contenders.find((bidder) => bidder.bidderId !== leader.bidderId);
   const current = details.current_bid_paise;
   const start = details.starting_price_paise;
   const reserveFloor =
     leader.maximumPaise >= details.reserve_price_paise ? details.reserve_price_paise : 0n;
-  const increment = details.minimum_bid_increment_paise;
+  const increment = leader.incrementPaise ?? details.minimum_bid_increment_paise;
   let amount;
   if (runnerUp) {
     const competitive = runnerUp.maximumPaise + increment;
     const manualFloor = leader.manual ? manual.amountPaise : 0n;
-    amount = min(leader.maximumPaise, max(current, competitive, start, reserveFloor, manualFloor));
+    const floor = leader.bidderId === details.highest_bidder_id ? current : nextAmount(details);
+    amount = min(leader.maximumPaise, max(floor, competitive, start, reserveFloor, manualFloor));
   } else if (leader.manual) {
     amount = max(current, manual.amountPaise, start, reserveFloor);
   } else {
@@ -264,10 +278,43 @@ async function publishBidState(
       type,
       dedupeKey,
       aggregateId: campaign.id,
+      availableAt: now,
       payload,
     })),
     skipDuplicates: true,
   });
+  const automatic = !manualBidderId || amount > manualAmountPaise;
+  const outbid = new Set(
+    [details.highest_bidder_id, manualBidderId].filter((id) => id && id !== leader.bidderId),
+  );
+  const reachedLimits = await tx.proxyBid.findMany({
+    where: {
+      campaignId: campaign.id,
+      active: true,
+      maximumPaise: { lte: amount, gt: details.current_bid_paise },
+    },
+    select: { bidderId: true },
+  });
+  const capped = new Set(reachedLimits.map(({ bidderId }) => bidderId));
+  if (automatic && amount === leader.maximumPaise) capped.add(leader.bidderId);
+  const privateEvents = [
+    ...[...outbid].map((id) => ['auction:outbid', id]),
+    ...(automatic ? [['auction:automatic-bid', leader.bidderId]] : []),
+    ...[...capped].map((id) => ['auction:limit-reached', id]),
+    ...(extended ? [['auction:extended', campaign.founder_id]] : []),
+    ...(!details.reserve_met && reserveMet ? [['auction:reserve-met', campaign.founder_id]] : []),
+  ];
+  if (privateEvents.length)
+    await tx.outboxEvent.createMany({
+      data: privateEvents.map(([type, userId]) => ({
+        type,
+        aggregateId: campaign.id,
+        availableAt: now,
+        dedupeKey: `${type}:${campaign.id}:${updatedCampaign.version}:${userId}`,
+        payload: { notificationUserIds: [userId], version: updatedCampaign.version },
+      })),
+      skipDuplicates: true,
+    });
   return { details: nextDetails, campaignVersion: updatedCampaign.version, extended, endAt };
 }
 
@@ -329,8 +376,9 @@ export function createAcquisitionService(database) {
     });
   }
 
-  async function setProxy({ campaignId, userId, key, maximumPaise }) {
+  async function setProxy({ campaignId, userId, key, maximumPaise, incrementPaise }) {
     const maximum = BigInt(maximumPaise);
+    const increment = incrementPaise == null ? null : BigInt(incrementPaise);
     const scope = `campaign:${campaignId}:acquisition:proxy:update`;
     return transactionFor(campaignId, async (tx, { campaign, details, now }) =>
       runIdempotent(
@@ -340,11 +388,17 @@ export function createAcquisitionService(database) {
           campaignId,
           scope,
           key,
-          payload: { maximumPaise },
+          payload: { maximumPaise, ...(incrementPaise !== undefined && { incrementPaise }) },
           successStatus: 200,
         },
         async () => {
           assertCanParticipate({ campaign, now, userId });
+          if (increment !== null && increment < details.minimum_bid_increment_paise)
+            throw new AppError(
+              422,
+              'PROXY_INCREMENT_TOO_LOW',
+              'Automatic increment must meet the auction minimum.',
+            );
           const minimumAllowed =
             details.highest_bidder_id === userId ? details.current_bid_paise : nextAmount(details);
           if (maximum < minimumAllowed)
@@ -364,6 +418,7 @@ export function createAcquisitionService(database) {
                 where: { id: existing.id },
                 data: {
                   maximumPaise: maximum,
+                  ...(increment !== null && { incrementPaise: increment }),
                   registrationOrder,
                   active: true,
                   ...(!existing.active && { priorityAt: now }),
@@ -374,6 +429,7 @@ export function createAcquisitionService(database) {
                   campaignId,
                   bidderId: userId,
                   maximumPaise: maximum,
+                  incrementPaise: increment,
                   registrationOrder,
                   priorityAt: now,
                 },
@@ -388,7 +444,8 @@ export function createAcquisitionService(database) {
           const changesPublicState =
             resolved &&
             (resolved.amount > details.current_bid_paise ||
-              (resolved.hasCompetition && !details.highest_bidder_id) ||
+              ((resolved.hasCompetition || nextProxy.incrementPaise !== null) &&
+                !details.highest_bidder_id) ||
               (details.highest_bidder_id &&
                 resolved.leader.bidderId !== details.highest_bidder_id));
           if (changesPublicState) {
@@ -399,7 +456,12 @@ export function createAcquisitionService(database) {
             state.details.minimumBidIncrementPaise ?? state.details.minimum_bid_increment_paise;
           const reserveMet = state.details.reserveMet ?? state.details.reserve_met;
           return {
-            proxyBid: { active: nextProxy.active, maximumPaise: paise(nextProxy.maximumPaise) },
+            proxyBid: proxyView(
+              nextProxy,
+              state.details.highestBidderId ?? state.details.highest_bidder_id,
+              userId,
+              currentBid,
+            ),
             currentBidPaise: paise(currentBid),
             minimumNextBidPaise: paise(currentBid + minimumIncrement),
             reserveMet,
@@ -466,15 +528,18 @@ export function createAcquisitionService(database) {
       where: { campaignId_bidderId: { campaignId, bidderId: userId } },
     });
     return {
-      proxyBid: proxy?.active ? { active: true, maximumPaise: paise(proxy.maximumPaise) } : null,
+      proxyBid: proxy?.active
+        ? proxyView(proxy, details.highestBidderId, userId, details.currentBidPaise)
+        : null,
+      isLeading: details.highestBidderId === userId,
       minimumNextBidPaise: paise(nextAmount(details)),
     };
   }
 
-  async function lockForRead(campaignId) {
+  async function lockForRead(campaignId, client = database) {
     const [campaign] =
-      await database.$queryRaw`SELECT * FROM campaigns WHERE id = ${campaignId}::uuid`;
-    const details = await database.acquisitionCampaignDetails.findUnique({ where: { campaignId } });
+      await client.$queryRaw`SELECT * FROM campaigns WHERE id = ${campaignId}::uuid`;
+    const details = await client.acquisitionCampaignDetails.findUnique({ where: { campaignId } });
     if (
       !campaign ||
       campaign.type !== 'ACQUISITION' ||
@@ -486,41 +551,56 @@ export function createAcquisitionService(database) {
   }
 
   async function listBids({ campaignId, userId }) {
-    const { campaign, details } = await lockForRead(campaignId);
-    if (
-      (campaign.status === 'DRAFT' || campaign.visibility !== 'PUBLIC') &&
-      campaign.founder_id !== userId
-    ) {
-      if (!userId) throw notFound();
-      const participation = await database.acquisitionBid.findFirst({
-        where: { campaignId, bidderId: userId },
-      });
-      const proxyParticipation = await database.proxyBid.findFirst({
-        where: { campaignId, bidderId: userId },
-      });
-      if (!participation && !proxyParticipation) throw notFound();
-    }
-    const rows = await database.acquisitionBid.findMany({
-      where: { campaignId },
-      orderBy: { sequence: 'asc' },
-      select: { sequence: true, bidderId: true, amountPaise: true, source: true, createdAt: true },
-    });
-    const aliases = new Map();
-    for (const row of rows)
-      if (!aliases.has(row.bidderId)) aliases.set(row.bidderId, `Bidder ${aliases.size + 1}`);
-    return {
-      bids: rows.map((row) => ({
-        sequence: row.sequence.toString(),
-        bidder: aliases.get(row.bidderId),
-        amountPaise: paise(row.amountPaise),
-        source: row.source,
-        createdAt: row.createdAt,
-        isLeading: row.bidderId === details.highestBidderId,
-      })),
-      currentBidPaise: paise(details.currentBidPaise),
-      minimumNextBidPaise: paise(nextAmount(details)),
-      reserveMet: details.reserveMet,
-    };
+    return database.$transaction(
+      async (tx) => {
+        const { campaign, details } = await lockForRead(campaignId, tx);
+        if (
+          (campaign.status === 'DRAFT' || campaign.visibility !== 'PUBLIC') &&
+          campaign.founder_id !== userId
+        ) {
+          if (!userId) throw notFound();
+          const participation = await tx.acquisitionBid.findFirst({
+            where: { campaignId, bidderId: userId },
+          });
+          const proxyParticipation = await tx.proxyBid.findFirst({
+            where: { campaignId, bidderId: userId },
+          });
+          if (!participation && !proxyParticipation) throw notFound();
+        }
+        const rows = await tx.acquisitionBid.findMany({
+          where: { campaignId },
+          orderBy: { sequence: 'asc' },
+          select: {
+            sequence: true,
+            bidderId: true,
+            amountPaise: true,
+            source: true,
+            createdAt: true,
+          },
+        });
+        const aliases = new Map();
+        for (const row of rows)
+          if (!aliases.has(row.bidderId)) aliases.set(row.bidderId, `Bidder ${aliases.size + 1}`);
+        const leadingSequence = rows.findLast(
+          (row) => row.bidderId === details.highestBidderId,
+        )?.sequence;
+        return {
+          bids: rows.map((row) => ({
+            sequence: row.sequence.toString(),
+            bidder: aliases.get(row.bidderId),
+            amountPaise: paise(row.amountPaise),
+            source: row.source,
+            createdAt: row.createdAt,
+            isLeading: row.sequence === leadingSequence,
+          })),
+          currentBidPaise: paise(details.currentBidPaise),
+          minimumNextBidPaise: paise(nextAmount(details)),
+          reserveMet: details.reserveMet,
+          version: campaign.version,
+        };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
   }
 
   async function closeExpired(campaignId) {
@@ -545,6 +625,9 @@ export function createAcquisitionService(database) {
         result: hasWinner ? 'PROSPECTIVE_BUYER_SELECTED' : 'NO_DEAL',
         notificationUserIds: [campaign.founder_id, ...(hasWinner ? [updatedDetails.winnerId] : [])],
       };
+      const audience = (await auctionAudience(tx, campaignId)).filter(
+        (userId) => !payload.notificationUserIds.includes(userId),
+      );
       await tx.outboxEvent.createMany({
         data: [
           {
@@ -559,6 +642,16 @@ export function createAcquisitionService(database) {
             aggregateId: campaignId,
             payload,
           },
+          ...(audience.length
+            ? [
+                {
+                  type: 'auction:finished',
+                  dedupeKey: `auction-finished:${campaignId}`,
+                  aggregateId: campaignId,
+                  payload: { version: updatedCampaign.version, notificationUserIds: audience },
+                },
+              ]
+            : []),
         ],
         skipDuplicates: true,
       });
@@ -567,4 +660,17 @@ export function createAcquisitionService(database) {
   }
 
   return { submitBid, setProxy, cancelProxy, getProxy, listBids, closeExpired };
+}
+
+function proxyView(proxy, highestBidderId, userId, currentBidPaise) {
+  return {
+    active: proxy.active,
+    maximumPaise: paise(proxy.maximumPaise),
+    ...(proxy.incrementPaise !== null &&
+      proxy.incrementPaise !== undefined && {
+        incrementPaise: paise(proxy.incrementPaise),
+        isLeading: highestBidderId === userId,
+        limitReached: proxy.maximumPaise <= currentBidPaise,
+      }),
+  };
 }

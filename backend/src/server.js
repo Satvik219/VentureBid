@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { createSessionService } from './services/auth/sessions.js';
 import { createTokenService } from './services/auth/tokens.js';
 import { createCampaignSocketServer } from './services/campaigns/realtime.js';
+import { createAuctionPresence } from './services/campaigns/auction-presence.js';
 import { Queue } from 'bullmq';
 import { enqueueDocument, documentQueueName } from './services/data-room/jobs.js';
 
@@ -14,11 +15,13 @@ const env = loadEnv();
 const database = createDatabase(env.DATABASE_URL);
 const redis = createApiRedis(env.REDIS_URL);
 const queue = new Queue(documentQueueName, { connection: redis });
+const auctionPresence = createAuctionPresence();
 queue.on('error', () => console.error('Document queue unavailable'));
 const app = createApp({
   env,
   database,
   redis,
+  auctionPresence,
   enqueueDocuments: (name, id) => enqueueDocument(queue, name, id),
 });
 const server = createServer(app);
@@ -27,6 +30,7 @@ const realtime = createCampaignSocketServer(server, {
   database,
   origins: env.CLIENT_ORIGINS,
   redis,
+  presence: auctionPresence,
 });
 await realtime.ready;
 server.listen(env.PORT, env.HOST, () => {

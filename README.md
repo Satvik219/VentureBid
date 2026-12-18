@@ -7,6 +7,7 @@ VentureBid is a marketplace for people building startups and software projects. 
 - **Funding** — Investors propose a funding amount and the equity they’d want in return. Founders can compare those terms side by side.
 - **Partnerships** — Founders can look for co-founders or business partners, and interested people can propose how they’d contribute.
 - **Acquisitions** — Owners can start an auction immediately, schedule it, or compare private offers for a transferable software asset. Buyers can use manual or automatic bidding in auctions and negotiate in Open Marketplace.
+- **Live Auctions** — Discover active, upcoming and closed auctions, save opportunities and bid from dedicated rooms. [Live Auctions](docs/LIVE_AUCTION_PLATFORM.md) · [Marketplace integration](docs/INTEGRATION.md)
 
 Authorized investors can ask questions about documents a founder shares in the data room. Funding, partnership and acquisition decisions recorded in VentureBid are non-binding.
 

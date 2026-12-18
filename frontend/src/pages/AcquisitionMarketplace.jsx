@@ -36,7 +36,7 @@ const dateLabel = (value) =>
   });
 const negotiable = (offer) => !offer.isExpired && ['PENDING', 'COUNTERED'].includes(offer.status);
 const statusLabel = (value) => value.toLowerCase().replaceAll('_', ' ');
-export function ScheduledAuctionReminder({ campaign }) {
+export function ScheduledAuctionReminder({ campaign, compact = false }) {
   const { status, request } = useAuth();
   const signedIn = status === 'authenticated';
   const path = `/campaigns/${campaign.id}/auction-reminder`;
@@ -54,6 +54,21 @@ export function ScheduledAuctionReminder({ campaign }) {
       setSaving(false);
     }
   }
+  const button =
+    !campaign.isFounder &&
+    (signedIn ? (
+      <Button variant="outline" disabled={saving || data?.subscribed} onClick={subscribe}>
+        <Bell size={16} />
+        {data?.subscribed ? 'Reminder set' : 'Remind me'}
+      </Button>
+    ) : (
+      <Button variant="outline" asChild>
+        <Link to="/login" state={{ from: `/auctions/${campaign.id}` }}>
+          Sign in for a reminder
+        </Link>
+      </Button>
+    ));
+  if (compact) return button;
   return (
     <section className="card flex flex-wrap items-center justify-between gap-3 bg-violet-50">
       <div>
@@ -68,19 +83,7 @@ export function ScheduledAuctionReminder({ campaign }) {
           minutes
         </p>
       </div>
-      {!campaign.isFounder &&
-        (signedIn ? (
-          <Button variant="outline" disabled={saving || data?.subscribed} onClick={subscribe}>
-            <Bell size={16} />
-            {data?.subscribed ? 'Reminder set' : 'Remind me'}
-          </Button>
-        ) : (
-          <Button variant="outline" asChild>
-            <Link to="/login" state={{ from: `/campaigns/${campaign.id}` }}>
-              Sign in for a reminder
-            </Link>
-          </Button>
-        ))}
+      {button}
     </section>
   );
 }
@@ -355,8 +358,8 @@ function OfferCard({ offer, campaign, userId, canAct, request, refresh, onAccept
         `Offer ${{ accept: 'accepted', reject: 'rejected', withdraw: 'withdrawn' }[action]}`,
       );
       setConfirm(null);
+      refresh();
       if (action === 'accept') onAccepted();
-      else refresh();
     } catch (error) {
       toast.error(errorMessage(error, 'Could not update the offer.'));
       if (error.response?.status === 409) refresh();
@@ -574,7 +577,19 @@ export function AcquisitionOfferDashboard() {
   );
 }
 
-const notificationEvents = [...privateEvents, 'auction:starting-soon', 'notification:new'];
+const notificationEvents = [
+  ...privateEvents,
+  'auction:starting-soon',
+  'auction:outbid',
+  'auction:automatic-bid',
+  'auction:limit-reached',
+  'auction:extended',
+  'auction:reserve-met',
+  'auction:finished',
+  'notification:new',
+  'funding:not-selected',
+  'partnership:not-selected',
+];
 const notificationLabels = {
   'acquisition-offer:submitted': 'New private acquisition offer',
   'acquisition-offer:countered': 'New acquisition counteroffer',
@@ -586,15 +601,57 @@ const notificationLabels = {
   'auction:starting-soon': 'Scheduled auction starting soon',
   'campaign:activated': 'Campaign now active',
   'campaign:closed': 'Campaign closed',
+  'auction:outbid': 'You were outbid',
+  'auction:automatic-bid': 'Automatic bid placed',
+  'auction:limit-reached': 'Your automatic bid reached its limit',
+  'auction:reserve-met': 'Auction reserve met',
+  'auction:finished': 'An auction you followed closed',
+  'campaign:ending-soon': 'Campaign ending soon',
+  'auction:extended': 'Auction extended',
+  'acquisition:bid-accepted': 'New accepted bid',
+  'acquisition:result': 'Auction result available',
+  'proposal:selected': 'Your proposal was selected',
+  'funding:not-selected': 'A different funding proposal was selected',
+  'partnership:not-selected': 'A different partnership proposal was selected',
+  'data-room:access-requested': 'Data room access requested',
+  'data-room:access-approved': 'Data room access approved',
+  'data-room:access-rejected': 'Data room access declined',
+  'data-room:access-revoked': 'Data room access revoked',
+  DOCUMENT_READY: 'Document ready for questions',
+  DOCUMENT_FAILED: 'Document processing failed',
+  DOCUMENT_NEEDS_OCR: 'Document needs readable text',
 };
 
 export function CampaignNotifications() {
   const { request } = useAuth();
-  const { data, error, loading, retry } = useResource('/me/campaign-notifications', request);
-  usePrivateEvents(notificationEvents, retry);
+  const [page, setPage] = useState(1);
+  const { data, error, loading, retry } = useResource(`/notifications?page=${page}`, request, {
+    keepData: true,
+  });
+  usePrivateEvents(notificationEvents, () => {
+    retry();
+    window.dispatchEvent(new Event('venturebid:activity'));
+  });
+  async function mark(path) {
+    try {
+      await request(path, { method: 'PATCH' });
+      retry();
+    } catch (error) {
+      toast.error(errorMessage(error, 'Could not update notifications.'));
+    }
+  }
   return (
     <section id="notifications" className="mt-8 scroll-mt-24">
-      <h2 className="mb-3 text-xl font-semibold">Notifications</h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold">
+          Notifications{data?.unread ? ` (${data.unread} unread)` : ''}
+        </h2>
+        {!!data?.unread && (
+          <Button variant="outline" size="sm" onClick={() => mark('/notifications/read-all')}>
+            Mark all as read
+          </Button>
+        )}
+      </div>
       <div className="card">
         {loading && (
           <p role="status" className="text-sm">
@@ -609,22 +666,63 @@ export function CampaignNotifications() {
         )}
         {data?.notifications.length ? (
           <ul className="divide-y divide-border">
-            {data.notifications.map((item) => (
-              <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
-                <Link
-                  className="text-link"
-                  to={`/campaigns/${item.campaignId}${item.payload?.offerId ? '#' + item.payload.offerId : ''}`}
-                >
-                  {notificationLabels[item.type] ?? item.type.replace(/[:_-]/g, ' ')}
-                </Link>
-                <time className="text-muted-foreground" dateTime={item.createdAt}>
-                  {dateLabel(item.createdAt)}
-                </time>
-              </li>
-            ))}
+            {data.notifications.map((item) => {
+              const auction =
+                item.type.startsWith('auction:') || item.type.startsWith('acquisition:');
+              const href = item.campaignId
+                ? `/${auction ? 'auctions' : 'campaigns'}/${item.campaignId}${item.payload?.offerId ? '#' + item.payload.offerId : ''}`
+                : item.payload?.startupId
+                  ? `/startups/${item.payload.startupId}`
+                  : null;
+              const title = notificationLabels[item.type] ?? item.type.replace(/[:_-]/g, ' ');
+              return (
+                <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                  {href ? (
+                    <Link
+                      className={`text-link ${item.readAt ? '' : 'font-semibold'}`}
+                      to={href}
+                      onClick={() => {
+                        if (!item.readAt) void mark(`/notifications/${item.id}/read`);
+                      }}
+                    >
+                      {title}
+                    </Link>
+                  ) : (
+                    <span>{title}</span>
+                  )}
+                  <time className="text-muted-foreground" dateTime={item.createdAt}>
+                    {dateLabel(item.createdAt)}
+                  </time>
+                  {!item.readAt && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => mark(`/notifications/${item.id}/read`)}
+                    >
+                      Mark as read
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           data && <p className="text-sm text-muted-foreground">No notifications yet.</p>
+        )}
+        {data && data.total > data.limit && (
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              Previous
+            </Button>
+            <span className="text-sm">Page {page}</span>
+            <Button
+              variant="outline"
+              disabled={page * data.limit >= data.total}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </Button>
+          </div>
         )}
       </div>
     </section>

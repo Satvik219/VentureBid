@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ErrorState, LoadingSkeleton } from '@/components/MarketStates';
 import { StartupContent } from '@/components/StartupContent';
 import { StartupDataRoom } from '@/components/StartupDataRoom';
+import { WatchButton } from '@/components/Watchlist';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { useResource } from '@/hooks/use-resource';
@@ -54,6 +55,11 @@ export function StartupDetailsPage({ preview = false }) {
       ) : (
         data && (
           <>
+            {!preview && (
+              <div className="mb-3 flex justify-end">
+                <WatchButton startupId={data.startup.id} />
+              </div>
+            )}
             <StartupContent startup={data.startup} />
             <StartupDataRoom startupId={data.startup.id} />
           </>

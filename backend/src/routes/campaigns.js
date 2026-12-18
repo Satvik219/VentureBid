@@ -396,6 +396,7 @@ export function campaignRoutes({
         userId: request.userId,
         key: requireKey(request),
         maximumPaise: request.body.maximumPaise,
+        incrementPaise: request.body.incrementPaise,
       });
       response.status(result.status).json(result.body);
     },

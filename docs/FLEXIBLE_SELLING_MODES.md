@@ -1,5 +1,7 @@
 # Flexible acquisition selling modes
 
+Both auction modes open a dedicated room through [Live Auctions](LIVE_AUCTION_PLATFORM.md). Open Marketplace listings remain available through Acquisitions and the watchlist.
+
 On a published startup, open **Create a campaign → Acquisition Arena**. Choose a selling mode, describe the assets and transfer terms, and save a draft. The draft page lets the founder edit, preview and publish the listing.
 
 | Mode              | Participation starts                     | Buyer experience                                                  |

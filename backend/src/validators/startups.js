@@ -67,12 +67,43 @@ const pagination = {
   limit: z.coerce.number().int().min(1).max(24).default(12),
 };
 export const startupPaginationSchema = z.strictObject(pagination);
-export const startupSearchSchema = z.strictObject({
-  ...pagination,
-  q: text(100).default(''),
-  industry: z.enum(Object.keys(startupIndustries)).optional(),
-  stage: z.enum(Object.keys(startupStages)).optional(),
-  campaign: z.enum(Object.keys(campaignTypes)).optional(),
-  sort: z.enum(['recent', 'name', 'relevance']).default('recent'),
-  recent: z.literal('1').optional(),
-});
+export const startupSearchSchema = z
+  .strictObject({
+    ...pagination,
+    q: text(100).default(''),
+    industry: z.enum(Object.keys(startupIndustries)).optional(),
+    stage: z.enum(Object.keys(startupStages)).optional(),
+    campaign: z.enum(Object.keys(campaignTypes)).optional(),
+    sort: z.enum(['recent', 'name', 'relevance']).default('recent'),
+    recent: z.literal('1').optional(),
+    ending: z.literal('1').optional(),
+    semantic: z.literal('1').optional(),
+    sellingMode: z.enum(['LIVE_NOW', 'SCHEDULED_AUCTION', 'OPEN_MARKETPLACE']).optional(),
+    campaignStatus: z
+      .enum(['SCHEDULED', 'ACTIVE', 'CLOSED', 'SELECTED', 'CANCELLED', 'NO_DEAL'])
+      .optional(),
+    fundingMin: z
+      .string()
+      .regex(/^\d{1,15}$/)
+      .optional(),
+    fundingMax: z
+      .string()
+      .regex(/^\d{1,15}$/)
+      .optional(),
+    priceMin: z
+      .string()
+      .regex(/^\d{1,15}$/)
+      .optional(),
+    priceMax: z
+      .string()
+      .regex(/^\d{1,15}$/)
+      .optional(),
+  })
+  .refine(
+    (query) =>
+      [
+        [query.fundingMin, query.fundingMax],
+        [query.priceMin, query.priceMax],
+      ].every(([min, max]) => !min || !max || Number(min) <= Number(max)),
+    'Minimum must be at most the maximum.',
+  );

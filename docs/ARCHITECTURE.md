@@ -13,3 +13,5 @@ Cloudinary aur Gemini calls DB transactions ke bahar rehte hain. Worker retries 
 - [Acquisition engine](ACQUISITION_ENGINE.md)
 - [Flexible selling modes](FLEXIBLE_SELLING_MODES.md)
 - [Data-room security](DATA_ROOM_SECURITY.md)
+- [Live Auctions](LIVE_AUCTION_PLATFORM.md)
+- [Marketplace integration](INTEGRATION.md)

@@ -34,6 +34,7 @@ model User {
   acquisitionBids      AcquisitionBid[]
   acquisitionOffers    AcquisitionOffer[]
   auctionReminders     AuctionReminder[]
+  watchlist            WatchlistItem[]
   proxyBids            ProxyBid[]
   acquisitionHighBids  AcquisitionCampaignDetails[] @relation("AcquisitionHighestBidder")
   acquisitionWinners   AcquisitionCampaignDetails[] @relation("AcquisitionWinner")
@@ -132,6 +133,8 @@ model Startup {
   documents       StartupDocument[]
   dataRoomAccess  DataRoomAccess[]
   dataRoomChats   DataRoomChat[]
+  watchlist       WatchlistItem[]
+  searchEmbedding StartupSearchEmbedding?
 
   @@index([ownerId, updatedAt(sort: Desc)])
   @@index([status, visibility, publishedAt(sort: Desc)])
@@ -237,6 +240,7 @@ model Campaign {
   idempotencyRecords   IdempotencyRecord[]
   notifications        Notification[]
   outboxEvents         OutboxEvent[]
+  watchlist            WatchlistItem[]
 
   @@unique([id, type])
   @@index([startupId, status])
@@ -380,6 +384,7 @@ model ProxyBid {
   campaignId  String                     @map("campaign_id") @db.Uuid
   bidderId    String                     @map("bidder_id") @db.Uuid
   maximumPaise BigInt                     @map("maximum_paise")
+  incrementPaise BigInt?                  @map("increment_paise")
   registrationOrder BigInt                @default(dbgenerated("nextval('acquisition_bid_priority_seq'::regclass)")) @map("registration_order")
   active      Boolean                    @default(true)
   priorityAt  DateTime                   @default(now()) @map("priority_at") @db.Timestamptz(3)
@@ -391,6 +396,23 @@ model ProxyBid {
   @@unique([campaignId, bidderId])
   @@index([campaignId, active, maximumPaise(sort: Desc), priorityAt])
   @@map("proxy_bids")
+}
+
+model WatchlistItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  startupId  String?  @map("startup_id") @db.Uuid
+  campaignId String?  @map("campaign_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startup    Startup? @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  @@unique([userId, startupId])
+  @@unique([userId, campaignId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([startupId], map: "watchlist_items_startup_idx")
+  @@index([campaignId], map: "watchlist_items_campaign_idx")
+  @@map("watchlist_items")
 }
 
 model FundingProposal {
@@ -418,6 +440,16 @@ model FundingProposal {
   @@map("funding_proposals")
 }
 
+model StartupSearchEmbedding {
+  startupId   String   @id @map("startup_id") @db.Uuid
+  startup     Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  model       String
+  dimension   Int
+  fingerprint String
+  embedding   Unsupported("vector")
+  @@map("startup_search_embeddings")
+}
+
 model PartnershipProposal {
   id                       String             @id @default(uuid()) @db.Uuid
   campaignId               String             @map("campaign_id") @db.Uuid
@@ -426,6 +458,7 @@ model PartnershipProposal {
   experience               String             @default("") @db.VarChar(2000)
   responsibilities         String             @db.VarChar(3000)
   weeklyHours              Int                @map("weekly_hours")
+  locationPreference       String             @default("") @map("location_preference") @db.VarChar(160)
   capitalContributionPaise BigInt?            @map("capital_contribution_paise")
   requestedOwnershipBps    Int                @map("requested_ownership_bps")
   motivation               String             @db.VarChar(2000)

@@ -8,12 +8,18 @@ import { StartupCard } from '@/components/StartupCard';
 import { Pagination } from '@/components/Pagination';
 import { Button } from '@/components/ui/button';
 import { useResource } from '@/hooks/use-resource';
-import { errorMessage } from '@/services/api';
+import { errorMessage, publicRequest } from '@/services/api';
+
+const requestSemanticSearch = (path, options) =>
+  publicRequest(path, { ...options, timeout: 60_000 });
 
 export function ExplorePage() {
   const [params, setParams] = useSearchParams();
   const [reset, setReset] = useState(0);
-  const { data, loading, error, retry } = useResource(`/startups?${params}`);
+  const { data, loading, error, retry } = useResource(
+    `/startups?${params}`,
+    params.get('semantic') === '1' ? requestSemanticSearch : publicRequest,
+  );
 
   function apply(next) {
     setReset((value) => value + 1);

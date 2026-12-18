@@ -2,6 +2,7 @@ import { ArrowUpRight, Layers3 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { WatchButton } from '@/components/Watchlist';
 import { startupIndustries, startupStages } from '../../../shared/startup-options.js';
 
 const requirements = {
@@ -187,16 +188,16 @@ export function StartupCard({ startup, campaign }) {
               )}
           </div>
         )}
-        <div className="mt-auto pt-5">
-          <Button asChild variant="solid" className="w-full">
+        <div className="mt-auto flex items-center gap-2 pt-5">
+          <Button asChild variant="solid" className="flex-1">
             <Link
               to={
-                campaign
-                  ? `/campaigns/${campaign.id}${marketplace && !closed && !offersClosed ? '#acquisition-offers' : ''}`
+                campaign || opportunity?.type === 'ACQUISITION'
+                  ? `/${auction ? 'auctions' : 'campaigns'}/${opportunity.id}${marketplace && !closed && !offersClosed ? '#acquisition-offers' : ''}`
                   : `/startups/${startup.id}`
               }
             >
-              {campaign
+              {campaign || opportunity?.type === 'ACQUISITION'
                 ? marketplace
                   ? closed || offersClosed
                     ? 'View listing'
@@ -210,6 +211,7 @@ export function StartupCard({ startup, campaign }) {
               <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
           </Button>
+          <WatchButton startupId={startup.id} campaignId={campaign?.id} compact />
         </div>
       </div>
     </article>

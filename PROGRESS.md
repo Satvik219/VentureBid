@@ -217,3 +217,25 @@ Verification date: 18 December 2026.
 - Added keyword retrieval when query embeddings are unavailable and page-linked source excerpts when generation remains unavailable or the answer fails validation. The outage integration test verifies public and restricted excerpts and confirms that revoking access removes restricted excerpts from chat history.
 - PASS for request availability and citation verification. All five live demo questions returned responses without an HTTP error, and every returned citation matched its original document. Three cases met the original answer benchmark. The funding-target and unsupported-question cases still missed that benchmark's outcome checks.
 - PASS for 25 unit tests, two PostgreSQL data-room integration tests, lint, and the production frontend build. Docker was stopped after integration testing.
+
+## Phase 7 · Live Auctions and marketplace integration
+
+Verification date: 19 December 2026.
+
+- Dedicated auction discovery and rooms, public bid aliases, presence, server-timed bidding, private automatic increments, and closed outcomes use the existing auction engine. Existing long-running demo auctions retain their December 2028 deadlines.
+- Funding and partnership founders can compare two to six proposals. Funding comparisons calculate implied values in integer paise and support authorized term-sheet attachments and cited clause comparisons.
+- Explore applies deterministic campaign and price filters and can rank public startup text with cached embeddings. The dashboard includes campaign, bidder, proposal, proxy, watchlist, data-room and notification activity. [Integration guide](docs/INTEGRATION.md)
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Auction directory, room and filters | PASS | PostgreSQL discovery tests covered live, scheduled, cancelled, private and marketplace separation. Chromium opened the dedicated mobile room and recorded a manual bid. |
+| Proxy increments, privacy and closure | PASS | Verified different increments, caps, cancellation, idempotent replay, concurrent manual and automatic bidding, forced transaction rollback, 10, 50 and 100 simultaneous bids, anti-sniping and expiry selection. |
+| Socket.IO, participant count and notifications | PASS | Real Redis and Socket.IO integration covered multiple tabs, disconnect and reconnect, committed bid updates, private automatic and outbid events, deduplication and owner-scoped read controls. |
+| Selling modes and watchlist | PASS | Scheduled and Open Marketplace regressions passed. Verified idempotent saves, private ownership, dashboard links and saves from the live room. |
+| Funding and partnership comparison | PASS | Verified founder-only proposals, missing term-sheet handling, deterministic pre-money and post-money values, zero equity handling, and partnership terms. |
+| Startup discovery and dashboards | PASS | PostgreSQL tested deterministic filters before optional vector ranking with mocked embeddings. Browser and API tests covered private proxy settings, activity and saved opportunities. |
+| Automated regression | PASS | 25 unit tests, 47 PostgreSQL and Redis integration tests, and six Chromium workflows passed. Lint and production build passed. |
+| Development deployment | PASS | Applied Phase 7 migrations to local test databases and the configured development database. Restarted the API and worker. TrailLedger and ShelfSignal remained active. |
+| Live Cloudinary term sheets | PASS | Uploaded and downloaded two fictional PDFs through the development API and confirmed each assigned investor's access was isolated. |
+| Live Gemini term-sheet comparison | PASS | The development worker indexed both fictional PDFs and the comparison returned a supported answer with two validated citations. The synthetic listings, documents and accounts were removed. |
+| Interactive Google OAuth and hosted deployment | NOT TESTED | Google account linking was tested with a mock. Deployment checks used the local app and configured development services. |

@@ -72,4 +72,10 @@ After verifying each phase, commit and push the latest shareable files to [Satvi
 - Acquisition founders can publish immediately, schedule an auction or open a private offer listing. The existing auction engine serves both auction modes. Open Marketplace has no auction countdown, public bids or auction closure job.
 - Private negotiations use append-only revisions, idempotency keys and optimistic revision checks. PostgreSQL locks and uniqueness constraints keep offer acceptance and campaign closure consistent.
 - BullMQ handles scheduled activation, reminders and offer expiry. Private notifications use authenticated user rooms. Proposal PDFs use private Cloudinary delivery and are outside data room retrieval.
-- Phase 7 requires a separate user request. See [selling modes](docs/FLEXIBLE_SELLING_MODES.md) and [verification](PROGRESS.md).
+- See [selling modes](docs/FLEXIBLE_SELLING_MODES.md) and [verification](PROGRESS.md).
+
+## Phase 7 implementation
+
+- Dedicated auction discovery and rooms share the existing PostgreSQL bidding, reserve, anti-sniping and closure engine. Buyers can set a private automatic increment, and room presence deduplicates authenticated viewers.
+- Funding and partnership comparisons use integer valuation calculations and restrict term-sheet review to authorized sources for selected investors.
+- Public startup discovery supports deterministic campaign filters and optional semantic ranking. Authenticated watchlists, dashboards and notifications read actual user-scoped data. [Integration](docs/INTEGRATION.md) · [Verification](PROGRESS.md)

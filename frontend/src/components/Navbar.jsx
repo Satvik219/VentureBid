@@ -13,6 +13,7 @@ const links = [
   ['Funding', '/funding'],
   ['Partnerships', '/partnerships'],
   ['Acquisitions', '/acquisitions'],
+  ['Live Auctions', '/auctions'],
   ['How It Works', '/how-it-works'],
 ];
 
@@ -36,20 +37,20 @@ export function Navbar() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/70 bg-white/85 shadow-sm shadow-violet-950/5 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-border bg-white shadow-sm">
       <div className="flex min-h-[68px]">
         <BackNavigation />
         <div className="site-container flex min-w-0 flex-1 items-center justify-between gap-2 max-[374px]:px-2 sm:gap-4">
           <Link to="/" aria-label="VentureBid home">
             <Brand />
           </Link>
-          <nav aria-label="Main navigation" className="hidden items-center gap-5 xl:flex">
+          <nav aria-label="Main navigation" className="hidden items-center gap-3 xl:flex 2xl:gap-5">
             {links.map(([label, to]) => (
               <Link
                 key={label}
                 to={to}
                 aria-current={location.pathname + location.hash === to ? 'page' : undefined}
-                className="nav-link whitespace-nowrap text-sm font-medium text-charcoal hover:text-primary aria-[current=page]:text-primary"
+                className={`nav-link whitespace-nowrap text-sm hover:text-primary aria-[current=page]:text-primary ${to === '/auctions' ? 'font-bold text-primary' : 'font-medium text-charcoal'}`}
               >
                 {label}
               </Link>
