@@ -1,8 +1,9 @@
 // Mobile menu disclosure hai, modal nahi. Route badalne ya Escape press karne
 // par menu close hota hai, aur keyboard focus trigger par laut sakta hai.
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Bookmark, Menu, Plus, Search, UserRound, X } from 'lucide-react';
+import { Bell, Bookmark, LogIn, Menu, Plus, Search, UserRound, X } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import { BackNavigation } from '@/components/BackNavigation';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { Brand } from '@/layouts/Brand';
@@ -36,10 +37,13 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-white">
-      <div className="site-container flex min-h-[68px] items-center justify-between gap-4">
-        <Link to="/" aria-label="VentureBid home">
-          <Brand />
-        </Link>
+      <div className="site-container flex min-h-[68px] items-center justify-between gap-2 max-[374px]:px-3.5 sm:gap-4">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <BackNavigation />
+          <Link to="/" aria-label="VentureBid home">
+            <Brand />
+          </Link>
+        </div>
         <nav aria-label="Main navigation" className="hidden items-center gap-5 xl:flex">
           {links.map(([label, to]) => (
             <Link
@@ -89,8 +93,11 @@ export function Navbar() {
               </Link>
             </Button>
           ) : (
-            <Button asChild variant="outline">
-              <Link to="/login">Sign in</Link>
+            <Button asChild variant="outline" className="max-[374px]:size-11 max-[374px]:!p-0">
+              <Link to="/login">
+                <LogIn size={17} className="hidden max-[374px]:block" aria-hidden="true" />
+                <span className="max-[374px]:sr-only">Sign in</span>
+              </Link>
             </Button>
           )}
           <button

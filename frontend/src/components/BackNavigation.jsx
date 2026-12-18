@@ -22,21 +22,27 @@ export function BackNavigation() {
 
   if (pathname === '/' && !canGoBack) return null;
 
-  const icon = <ArrowLeft size={17} aria-hidden="true" />;
+  const label = (
+    <>
+      <ArrowLeft size={17} aria-hidden="true" />
+      <span className="sr-only sm:not-sr-only">Back</span>
+    </>
+  );
+  const size = 'shrink-0 max-sm:size-11 max-sm:!p-0';
   return (
-    <nav aria-label="Back navigation" className="site-container pt-3">
+    <nav aria-label="Back navigation" className="shrink-0">
       {canGoBack ? (
-        <Button variant="outline" onClick={() => navigate(-1)}>
-          {icon} Back
+        <Button className={size} variant="outline" onClick={() => navigate(-1)}>
+          {label}
         </Button>
       ) : (
-        <Button asChild variant="outline">
+        <Button asChild className={size} variant="outline">
           <Link
             to={parentRoute(pathname)}
             state={pathname === '/register' ? location.state : undefined}
             replace
           >
-            {icon} Back
+            {label}
           </Link>
         </Button>
       )}
