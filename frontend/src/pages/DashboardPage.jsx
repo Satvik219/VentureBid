@@ -125,7 +125,7 @@ export function DashboardPage({ list = false }) {
                 : 'Keep track of the startups you’ve listed.'}
             </p>
           </div>
-          <Button asChild variant="white">
+          <Button asChild variant="primary">
             <Link to="/startups/new">
               <Plus size={16} aria-hidden="true" />
               List Your Startup
@@ -216,7 +216,7 @@ export function DashboardPage({ list = false }) {
                     data.total ? 'No listings on this page' : 'You haven’t listed a startup yet'
                   }
                   action={
-                    <Button asChild>
+                    <Button asChild variant="primary">
                       <Link to="/startups/new">Create a startup listing</Link>
                     </Button>
                   }

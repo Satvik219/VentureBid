@@ -110,7 +110,7 @@ export function AuthPage({ signUp = false }) {
                 validate: (value) =>
                   new TextEncoder().encode(value).length <= 72 || 'Use 72 UTF-8 bytes or fewer.',
               })}
-            /><button type="button" aria-label={passwordVisible ? 'Hide password' : 'Show password'} onClick={() => setPasswordVisible((visible)=>!visible)} className="absolute right-1 top-1 grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><span className="sr-only">{passwordVisible ? 'Hide password' : 'Show password'}</span>{passwordVisible ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span>
+            /><button type="button" aria-label={passwordVisible ? 'Hide password' : 'Show password'} onClick={() => setPasswordVisible((visible)=>!visible)} className="absolute right-1 top-1 grid size-10 place-items-center rounded-lg border border-violet-200 bg-white text-muted-foreground hover:bg-violet-50"><span className="sr-only">{passwordVisible ? 'Hide password' : 'Show password'}</span>{passwordVisible ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span>
           </FormField>
           {!signUp && <Link className="text-right text-sm font-semibold text-primary hover:underline" to="/login">Forgot password?</Link>}
           {failure && (

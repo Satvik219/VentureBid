@@ -17,7 +17,7 @@ export function HowItWorksPage() {
         <span className="text-xs font-bold uppercase tracking-[.18em] text-fuchsia-200">From idea to opportunity</span>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-5xl">A clearer path to <span className="text-fuchsia-200">what’s next.</span></h1>
         <p className="mt-3 max-w-2xl text-base leading-7 text-indigo-100">Founders publish a startup profile and open funding or partnership campaigns. Visitors can explore public listings and submit proposals to active campaigns.</p>
-        <div className="mt-7 flex flex-wrap gap-2"><Button asChild><Link to="/explore">Explore Startups <ArrowRight size={16}/></Link></Button><Button asChild variant="white"><Link to="/startups/new">List Your Startup</Link></Button></div>
+        <div className="mt-7 flex flex-wrap gap-2"><Button asChild><Link to="/explore">Explore Startups <ArrowRight size={16}/></Link></Button><Button asChild variant="primary"><Link to="/startups/new">List Your Startup</Link></Button></div>
       </section>
 
       <section className="mt-12"><div className="mb-6"><span className="section-kicker">A simple journey</span><h2 className="mt-2 text-2xl font-semibold">Make your next move</h2></div><div className="grid gap-4 md:grid-cols-3">{journey.map(([step,title,Icon,description])=><article key={step} className="card"><div className="flex items-center justify-between"><span className="text-3xl font-bold text-violet-200">{step}</span><span className="grid size-11 place-items-center rounded-2xl bg-violet-100 text-primary"><Icon size={21}/></span></div><h3 className="mt-4 text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p></article>)}</div></section>
