@@ -16,23 +16,23 @@ Private campaign details are available only to the founder and proposal particip
 
 All routes are under `/api/v1`.
 
-| Method and path | Purpose |
-| --- | --- |
+| Method and path                                       | Purpose                                                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `GET /campaigns?type=FUNDING\|PARTNERSHIP&search=...` | List public campaigns; authenticated users may also see their own private campaigns. |
-| `POST /startups/:startupId/campaigns` | Create a founder-owned draft. |
-| `GET /campaigns/:campaignId` | Read campaign details allowed by visibility. |
-| `PATCH /campaigns/:campaignId` | Edit a founder-owned draft or editable campaign. |
-| `POST /campaigns/:campaignId/publish` | Publish or schedule a campaign. |
-| `POST /campaigns/:campaignId/cancel` | Cancel a founder-owned campaign. |
-| `POST /campaigns/:campaignId/no-deal` | Close with no selected proposal. |
-| `GET /campaigns/:campaignId/funding-proposals` | Read proposals allowed to the caller. |
-| `POST /campaigns/:campaignId/funding-proposals` | Submit a funding proposal (`Idempotency-Key` required). |
-| `PATCH /funding-proposals/:proposalId` | Revise an owned proposal (`Idempotency-Key` required). |
-| `POST /funding-proposals/:proposalId/select` | Select a proposal as the founder after close. |
-| `GET /campaigns/:campaignId/partnership-proposals` | Read proposals allowed to the caller. |
-| `POST /campaigns/:campaignId/partnership-proposals` | Submit a partnership proposal (`Idempotency-Key` required). |
-| `PATCH /partnership-proposals/:proposalId` | Revise an owned proposal (`Idempotency-Key` required). |
-| `POST /partnership-proposals/:proposalId/select` | Select a proposal as the founder after close. |
+| `POST /startups/:startupId/campaigns`                 | Create a founder-owned draft.                                                        |
+| `GET /campaigns/:campaignId`                          | Read campaign details allowed by visibility.                                         |
+| `PATCH /campaigns/:campaignId`                        | Edit a founder-owned draft or editable campaign.                                     |
+| `POST /campaigns/:campaignId/publish`                 | Publish or schedule a campaign.                                                      |
+| `POST /campaigns/:campaignId/cancel`                  | Cancel a founder-owned campaign.                                                     |
+| `POST /campaigns/:campaignId/no-deal`                 | Close with no selected proposal.                                                     |
+| `GET /campaigns/:campaignId/funding-proposals`        | Read proposals allowed to the caller.                                                |
+| `POST /campaigns/:campaignId/funding-proposals`       | Submit a funding proposal (`Idempotency-Key` required).                              |
+| `PATCH /funding-proposals/:proposalId`                | Revise an owned proposal (`Idempotency-Key` required).                               |
+| `POST /funding-proposals/:proposalId/select`          | Select a proposal as the founder after close.                                        |
+| `GET /campaigns/:campaignId/partnership-proposals`    | Read proposals allowed to the caller.                                                |
+| `POST /campaigns/:campaignId/partnership-proposals`   | Submit a partnership proposal (`Idempotency-Key` required).                          |
+| `PATCH /partnership-proposals/:proposalId`            | Revise an owned proposal (`Idempotency-Key` required).                               |
+| `POST /partnership-proposals/:proposalId/select`      | Select a proposal as the founder after close.                                        |
 
 The campaign detail response includes proposal history only where the caller has access. Funding amounts are serialized as decimal strings to preserve integer precision.
 
@@ -40,4 +40,4 @@ The campaign detail response includes proposal history only where the caller has
 
 The public Funding and Partnerships pages list campaigns. Founders create campaigns from a published startup, edit and publish them, view proposals, and select a proposal after closing. Investors and partners submit proposals and revise their own offers. The campaign page receives live updates and displays dates using the browser clock; the API remains authoritative for all mutations.
 
-Acquisition campaigns and bidding, proposal document attachments, shortlisting, and a notification inbox are not implemented. Notifications are persisted and emitted but have no dedicated inbox UI. There is no binding contract, escrow, payment, securities transaction, or ownership transfer. Integration test sources remain local and are excluded from the repository.
+Acquisition campaigns and bidding are implemented in Phase 4; see [Acquisition Engine](ACQUISITION_ENGINE.md) and [API reference](API.md). Proposal document attachments, shortlisting, and a notification inbox are still pending. Notifications are persisted and emitted but have no dedicated inbox UI. There is no binding contract, escrow, payment, securities transaction, or ownership transfer. Integration test sources remain local and are excluded from the repository.

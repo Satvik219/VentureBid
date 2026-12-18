@@ -12,7 +12,7 @@ const links = [
   ['Explore Startups', '/explore'],
   ['Funding', '/funding'],
   ['Partnerships', '/partnerships'],
-  ['Acquisitions', '/how-it-works#acquisitions'],
+  ['Acquisitions', '/acquisitions'],
   ['How It Works', '/how-it-works'],
 ];
 

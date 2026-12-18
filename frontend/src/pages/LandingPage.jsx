@@ -54,14 +54,32 @@ export function LandingPage() {
                   className="field !border-transparent !bg-transparent !pl-9 !text-base"
                 />
               </label>
-              <Button type="submit" variant="search">Search</Button>
+              <Button type="submit" variant="search">
+                Search
+              </Button>
             </form>
             <Button asChild variant="primary" className="mt-3">
               <Link to="/startups/new">
                 List Your Startup <ArrowUpRight size={15} aria-hidden="true" />
               </Link>
             </Button>
-            <div className="mt-4 flex flex-wrap gap-2" aria-label="Popular categories">{[['Fintech','FINTECH'],['EdTech','EDUCATION'],['Climate','CLIMATE'],['SaaS','SOFTWARE'],['Health','HEALTH']].map(([category,industry]) => <Link key={category} to={`/explore?industry=${industry}`} className="rounded-full border border-violet-200 bg-white/75 px-3 py-1.5 text-xs font-semibold text-deep transition hover:border-primary hover:text-primary">{category}</Link>)}</div>
+            <div className="mt-4 flex flex-wrap gap-2" aria-label="Popular categories">
+              {[
+                ['Fintech', 'FINTECH'],
+                ['EdTech', 'EDUCATION'],
+                ['Climate', 'CLIMATE'],
+                ['SaaS', 'SOFTWARE'],
+                ['Health', 'HEALTH'],
+              ].map(([category, industry]) => (
+                <Link
+                  key={category}
+                  to={`/explore?industry=${industry}`}
+                  className="rounded-full border border-violet-200 bg-white/75 px-3 py-1.5 text-xs font-semibold text-deep transition hover:border-primary hover:text-primary"
+                >
+                  {category}
+                </Link>
+              ))}
+            </div>
           </div>
           <figure className="relative min-w-0 overflow-hidden rounded-2xl">
             <img
@@ -76,7 +94,13 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section className="border-b border-border bg-white"><div className="site-container flex flex-wrap items-center justify-center gap-x-12 gap-y-3 py-6 text-sm font-medium text-muted-foreground sm:py-8"><span>Funding opportunities</span><span>Strategic partnerships</span><span>Startup acquisitions</span></div></section>
+      <section className="border-b border-border bg-white">
+        <div className="site-container flex flex-wrap items-center justify-center gap-x-12 gap-y-3 py-6 text-sm font-medium text-muted-foreground sm:py-8">
+          <span>Funding opportunities</span>
+          <span>Strategic partnerships</span>
+          <span>Startup acquisitions</span>
+        </div>
+      </section>
 
       <section className="site-container py-9 sm:py-11">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
@@ -122,8 +146,8 @@ export function LandingPage() {
             <h2 className="text-[1.65rem] font-semibold tracking-tight">
               Marketplace opportunities
             </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-              Explore live funding and partnership campaigns, with acquisitions coming later.
+            <p className="mt-1 text-sm text-muted-foreground">
+              Explore live funding, partnership, and acquisition campaigns.
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
@@ -139,14 +163,24 @@ export function LandingPage() {
           <h2 className="text-[1.65rem] font-semibold tracking-tight">How VentureBid works</h2>
           <dl className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
-              <dt className="flex items-center gap-2 font-semibold"><span className="grid size-8 place-items-center rounded-xl bg-violet-100 text-primary">1</span>Founders publish a profile</dt>
+              <dt className="flex items-center gap-2 font-semibold">
+                <span className="grid size-8 place-items-center rounded-xl bg-violet-100 text-primary">
+                  1
+                </span>
+                Founders publish a profile
+              </dt>
               <dd className="mt-1 leading-6 text-muted-foreground">
                 Explain the problem, show the product, and share the traction you choose to make
                 public.
               </dd>
             </div>
             <div>
-              <dt className="flex items-center gap-2 font-semibold"><span className="grid size-8 place-items-center rounded-xl bg-cyan-100 text-cyan-800">2</span>People find relevant teams</dt>
+              <dt className="flex items-center gap-2 font-semibold">
+                <span className="grid size-8 place-items-center rounded-xl bg-cyan-100 text-cyan-800">
+                  2
+                </span>
+                People find relevant teams
+              </dt>
               <dd className="mt-1 leading-6 text-muted-foreground">
                 Browse by sector or stage and read the details behind a listing.
               </dd>
@@ -174,7 +208,26 @@ export function LandingPage() {
           </Link>
         </div>
       </section>
-      <section className="relative overflow-hidden bg-gradient-to-br from-deep via-[#312e81] to-[#6d28d9] py-12 text-white sm:py-16"><div className="site-container flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-fuchsia-200">Your next chapter starts here</p><h2 className="mt-2 text-3xl font-semibold tracking-tight">Bring your big idea into view.</h2><p className="mt-2 text-sm text-violet-100">Create a profile and meet the people who can help it grow.</p></div><Button asChild variant="white"><Link to="/startups/new">List Your Startup <ArrowRight size={16}/></Link></Button></div></section>
+      <section className="relative overflow-hidden bg-gradient-to-br from-deep via-[#312e81] to-[#6d28d9] py-12 text-white sm:py-16">
+        <div className="site-container flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-fuchsia-200">
+              Your next chapter starts here
+            </p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight">
+              Bring your big idea into view.
+            </h2>
+            <p className="mt-2 text-sm text-violet-100">
+              Create a profile and meet the people who can help it grow.
+            </p>
+          </div>
+          <Button asChild variant="white">
+            <Link to="/startups/new">
+              List Your Startup <ArrowRight size={16} />
+            </Link>
+          </Button>
+        </div>
+      </section>
     </main>
   );
 }

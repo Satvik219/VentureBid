@@ -25,12 +25,19 @@ export function createCampaignSocketServer(httpServer, { sessions, database, ori
       try {
         if (!/^[0-9a-f-]{36}$/i.test(campaignId ?? '')) return acknowledge({ ok: false });
         const [campaign] = await database.$queryRaw`
-          SELECT c.id, c.visibility, c.founder_id,
+          SELECT c.id, c.visibility, c.status, c.founder_id,
             EXISTS(SELECT 1 FROM funding_proposals p WHERE p.campaign_id = c.id AND p.investor_id = ${userId}::uuid)
-            OR EXISTS(SELECT 1 FROM partnership_proposals p WHERE p.campaign_id = c.id AND p.candidate_id = ${userId}::uuid) AS participant
+            OR EXISTS(SELECT 1 FROM partnership_proposals p WHERE p.campaign_id = c.id AND p.candidate_id = ${userId}::uuid)
+            OR EXISTS(SELECT 1 FROM acquisition_bids b WHERE b.campaign_id = c.id AND b.bidder_id = ${userId}::uuid)
+            OR EXISTS(SELECT 1 FROM proxy_bids b WHERE b.campaign_id = c.id AND b.bidder_id = ${userId}::uuid) AS participant
           FROM campaigns c WHERE c.id = ${campaignId}::uuid
         `;
-        if (!campaign || (campaign.visibility !== 'PUBLIC' && campaign.founder_id !== userId && !campaign.participant)) {
+        if (
+          !campaign ||
+          ((campaign.visibility !== 'PUBLIC' || campaign.status === 'DRAFT') &&
+            campaign.founder_id !== userId &&
+            !campaign.participant)
+        ) {
           return acknowledge({ ok: false });
         }
         await socket.join(`campaign:${campaignId}`);
@@ -48,7 +55,18 @@ export function createCampaignSocketServer(httpServer, { sessions, database, ori
     if (channel !== 'venturebid:campaign-events') return;
     try {
       const event = JSON.parse(raw);
-      const safeEvent = { campaignId: event.campaignId, version: event.version, status: event.status, activeProposalCount: event.activeProposalCount };
+      const safeEvent = {
+        campaignId: event.campaignId,
+        version: event.version,
+        status: event.status,
+        activeProposalCount: event.activeProposalCount,
+        currentBidPaise: event.currentBidPaise,
+        minimumNextBidPaise: event.minimumNextBidPaise,
+        reserveMet: event.reserveMet,
+        endsAt: event.endsAt,
+        extensionCount: event.extensionCount,
+        result: event.result,
+      };
       io.to(`campaign:${event.campaignId}`).emit(event.type, safeEvent);
       if (event.userId) io.to(`user:${event.userId}`).emit(event.type, safeEvent);
     } catch {

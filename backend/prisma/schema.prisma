@@ -31,6 +31,10 @@ model User {
   partnershipProposals PartnershipProposal[]
   idempotencyRecords   IdempotencyRecord[]
   notifications        Notification[]
+  acquisitionBids      AcquisitionBid[]
+  proxyBids            ProxyBid[]
+  acquisitionHighBids  AcquisitionCampaignDetails[] @relation("AcquisitionHighestBidder")
+  acquisitionWinners   AcquisitionCampaignDetails[] @relation("AcquisitionWinner")
 
   @@map("users")
 }
@@ -153,6 +157,11 @@ enum ProposalStatus {
   WITHDRAWN
 }
 
+enum AcquisitionBidSource {
+  MANUAL
+  PROXY
+}
+
 model Campaign {
   id                   String                      @id @default(uuid()) @db.Uuid
   startupId            String                      @map("startup_id") @db.Uuid
@@ -173,8 +182,10 @@ model Campaign {
   founder              User                        @relation("CampaignFounder", fields: [founderId], references: [id], onDelete: Cascade)
   fundingDetails       FundingCampaignDetails?
   partnershipDetails   PartnershipCampaignDetails?
+  acquisitionDetails  AcquisitionCampaignDetails?
   fundingProposals     FundingProposal[]
   partnershipProposals PartnershipProposal[]
+  acquisitionBids     AcquisitionBid[]
   idempotencyRecords   IdempotencyRecord[]
   notifications        Notification[]
   outboxEvents         OutboxEvent[]
@@ -210,6 +221,75 @@ model PartnershipCampaignDetails {
   campaign                 Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   @@map("partnership_campaign_details")
+}
+
+// Auction ki private reserve aur leader IDs API serializer se kabhi directly expose nahi hote.
+model AcquisitionCampaignDetails {
+  campaignId                    String          @id @map("campaign_id") @db.Uuid
+  assetsIncluded                String[]        @map("assets_included")
+  assetsExcluded                String[]        @default([]) @map("assets_excluded")
+  sellerOwnershipRights         String          @map("seller_ownership_rights") @db.VarChar(3000)
+  licenseInformation            String          @map("license_information") @db.VarChar(3000)
+  sourceCodeAvailability        String          @map("source_code_availability") @db.VarChar(30)
+  demoUrl                       String?         @map("demo_url") @db.VarChar(500)
+  technicalDocumentationUrl    String?         @map("technical_documentation_url") @db.VarChar(500)
+  businessModel                 String          @map("business_model") @db.VarChar(2000)
+  marketResearch                String          @map("market_research") @db.VarChar(3000)
+  transferConditions            String          @map("transfer_conditions") @db.VarChar(3000)
+  sellerDeclarationAcceptedAt   DateTime        @map("seller_declaration_accepted_at") @db.Timestamptz(3)
+  startingPricePaise            BigInt          @map("starting_price_paise")
+  reservePricePaise             BigInt          @map("reserve_price_paise")
+  reservePricePublic            Boolean         @default(false) @map("reserve_price_public")
+  minimumBidIncrementPaise      BigInt          @map("minimum_bid_increment_paise")
+  currentBidPaise               BigInt          @map("current_bid_paise")
+  highestBidderId               String?         @map("highest_bidder_id") @db.Uuid
+  highestBidder                  User?           @relation("AcquisitionHighestBidder", fields: [highestBidderId], references: [id], onDelete: SetNull)
+  winnerId                      String?         @map("winner_id") @db.Uuid
+  winner                         User?           @relation("AcquisitionWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  reserveMet                    Boolean         @default(false) @map("reserve_met")
+  bidSequence                   BigInt          @default(0) @map("bid_sequence")
+  extensionCount                Int             @default(0) @map("extension_count")
+  maxExtensions                 Int             @default(10) @map("max_extensions")
+  campaign                       Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  proxyBids                      ProxyBid[]
+
+  @@map("acquisition_campaign_details")
+}
+
+model AcquisitionBid {
+  id          String              @id @default(uuid()) @db.Uuid
+  campaignId  String              @map("campaign_id") @db.Uuid
+  bidderId    String              @map("bidder_id") @db.Uuid
+  sequence    BigInt
+  registrationOrder BigInt        @default(dbgenerated("nextval('acquisition_bid_priority_seq'::regclass)")) @map("registration_order")
+  amountPaise BigInt              @map("amount_paise")
+  source      AcquisitionBidSource
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  campaign    Campaign            @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  // Accepted bid history is auditable; keep the account deletion from erasing history.
+  bidder      User                @relation(fields: [bidderId], references: [id], onDelete: Restrict)
+
+  @@unique([campaignId, sequence])
+  @@index([campaignId, createdAt(sort: Desc), sequence(sort: Desc)])
+  @@map("acquisition_bids")
+}
+
+model ProxyBid {
+  id          String                     @id @default(uuid()) @db.Uuid
+  campaignId  String                     @map("campaign_id") @db.Uuid
+  bidderId    String                     @map("bidder_id") @db.Uuid
+  maximumPaise BigInt                     @map("maximum_paise")
+  registrationOrder BigInt                @default(dbgenerated("nextval('acquisition_bid_priority_seq'::regclass)")) @map("registration_order")
+  active      Boolean                    @default(true)
+  priorityAt  DateTime                   @default(now()) @map("priority_at") @db.Timestamptz(3)
+  createdAt   DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  campaign    AcquisitionCampaignDetails @relation(fields: [campaignId], references: [campaignId], onDelete: Cascade)
+  bidder      User                       @relation(fields: [bidderId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, bidderId])
+  @@index([campaignId, active, maximumPaise(sort: Desc), priorityAt])
+  @@map("proxy_bids")
 }
 
 model FundingProposal {

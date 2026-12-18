@@ -22,15 +22,50 @@ export function ExplorePage() {
 
   return (
     <main className="site-container py-8 sm:py-12">
-      <div className="rounded-[1.5rem] bg-gradient-to-br from-violet-100 via-fuchsia-50 to-cyan-50 px-6 py-8 sm:px-10 sm:py-10"><span className="section-kicker">The marketplace</span><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Explore <span className="gradient-text">Startups</span></h1>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">
-        Browse public listings and see what founders are building.
-      </p>
+      <div className="rounded-[1.5rem] bg-gradient-to-br from-violet-100 via-fuchsia-50 to-cyan-50 px-6 py-8 sm:px-10 sm:py-10">
+        <span className="section-kicker">The marketplace</span>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+          Explore <span className="gradient-text">Startups</span>
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          Browse public listings and see what founders are building.
+        </p>
       </div>
       <div className="mt-6">
         <SearchFilters key={`${params}:${reset}`} params={params} onChange={apply} />
       </div>
-      {params.size > 0 && <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Active filters">{Array.from(params.entries()).filter(([key]) => !['page','limit'].includes(key)).map(([key,value])=><button key={key} type="button" onClick={()=>{const next=new URLSearchParams(params); next.delete(key); next.delete('page'); apply(next);}} className="rounded-full border border-violet-200 bg-white px-3 py-1.5 text-xs font-medium text-deep hover:border-primary">{key === 'q' ? `Search: ${value}` : `${key}: ${value}`} <span aria-hidden="true" className="ml-1 text-primary">×</span><span className="sr-only">Remove {key} filter</span></button>)}<button type="button" className="rounded-lg border border-violet-200 bg-white px-2 py-1.5 text-xs font-semibold text-primary hover:bg-violet-50" onClick={()=>apply(new URLSearchParams())}>Clear all</button></div>}
+      {params.size > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Active filters">
+          {Array.from(params.entries())
+            .filter(([key]) => !['page', 'limit'].includes(key))
+            .map(([key, value]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  const next = new URLSearchParams(params);
+                  next.delete(key);
+                  next.delete('page');
+                  apply(next);
+                }}
+                className="rounded-full border border-violet-200 bg-white px-3 py-1.5 text-xs font-medium text-deep hover:border-primary"
+              >
+                {key === 'q' ? `Search: ${value}` : `${key}: ${value}`}{' '}
+                <span aria-hidden="true" className="ml-1 text-primary">
+                  ×
+                </span>
+                <span className="sr-only">Remove {key} filter</span>
+              </button>
+            ))}
+          <button
+            type="button"
+            className="rounded-lg border border-violet-200 bg-white px-2 py-1.5 text-xs font-semibold text-primary hover:bg-violet-50"
+            onClick={() => apply(new URLSearchParams())}
+          >
+            Clear all
+          </button>
+        </div>
+      )}
       <div className="mt-6">
         {loading ? (
           <LoadingSkeleton />
@@ -52,9 +87,7 @@ export function ExplorePage() {
                 </>
               ) : (
                 <EmptyState
-                  title={
-                    params.has('campaign') ? 'Campaign listings are planned' : 'No startups found'
-                  }
+                  title={params.has('campaign') ? 'No campaigns found' : 'No startups found'}
                   action={
                     params.size > 0 && (
                       <Button variant="outline" onClick={() => apply(new URLSearchParams())}>
@@ -64,7 +97,7 @@ export function ExplorePage() {
                   }
                 >
                   {params.has('campaign')
-                    ? 'Funding, partnership, and acquisition campaigns will appear here once they launch.'
+                    ? 'Try another campaign type or clear the filter to browse all startups.'
                     : 'Try different keywords or clear your filters to see more listings.'}
                 </EmptyState>
               )}

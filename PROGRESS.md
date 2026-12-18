@@ -107,17 +107,47 @@ The final integration run passed 12 tests across both phases. The final Chromium
 
 ### Verification
 
-| Check | Status | Evidence |
-| --- | --- | --- |
-| Prisma schema and migrations | PASS | Schema validation/generation passed; campaign migrations were applied to local development and integration databases. |
-| Backend and frontend unit tests | PASS | Backend 11/11; frontend 3/3. |
-| Campaign lifecycle and concurrency | PASS | Dedicated integration case checked permissions, validation, duplicate and conflicting idempotency keys, revisions, term freeze, closure, and concurrent single-proposal selection. |
-| Socket authentication and committed outbox event | PASS | Dedicated integration case authenticated a socket, joined an authorized campaign room, dispatched an outbox event, and checked that payloads omit offer terms and participant identity. |
-| Existing Phase 1/2 integration coverage | PASS | Foundation (8) and startup marketplace (4) integration cases passed in the full-run output. |
-| ESLint | PASS | `npm run lint`. |
-| Frontend production build | PASS | Vite build succeeded. Vite reports the main JavaScript chunk exceeds its 500 kB advisory threshold. |
-| Browser visual/e2e campaign verification | NOT TESTED | No campaign browser walkthrough was run in this phase. |
+| Check                                            | Status     | Evidence                                                                                                                                                                                |
+| ------------------------------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prisma schema and migrations                     | PASS       | Schema validation/generation passed; campaign migrations were applied to local development and integration databases.                                                                   |
+| Backend and frontend unit tests                  | PASS       | Backend 11/11; frontend 3/3.                                                                                                                                                            |
+| Campaign lifecycle and concurrency               | PASS       | Dedicated integration case checked permissions, validation, duplicate and conflicting idempotency keys, revisions, term freeze, closure, and concurrent single-proposal selection.      |
+| Socket authentication and committed outbox event | PASS       | Dedicated integration case authenticated a socket, joined an authorized campaign room, dispatched an outbox event, and checked that payloads omit offer terms and participant identity. |
+| Existing Phase 1/2 integration coverage          | PASS       | Foundation (8) and startup marketplace (4) integration cases passed in the full-run output.                                                                                             |
+| ESLint                                           | PASS       | `npm run lint`.                                                                                                                                                                         |
+| Frontend production build                        | PASS       | Vite build succeeded. Vite reports the main JavaScript chunk exceeds its 500 kB advisory threshold.                                                                                     |
+| Browser visual/e2e campaign verification         | NOT TESTED | No campaign browser walkthrough was run in this phase.                                                                                                                                  |
 
 ### Scope limits
 
-Acquisition campaigns, proposal document attachments, shortlisting, and a user-facing notification inbox are not implemented. Notification records and realtime events are created. Funding and partnership selections remain non-binding; no contracts, payments, or ownership transfers occur. Integration test files remain local and are excluded from the repository.
+Funding and partnership selections remain non-binding; no contracts, payments, or ownership transfers occur. Acquisition auctions are implemented in Phase 4 below. Proposal document attachments, shortlisting, and a user-facing notification inbox remain pending. Integration test sources remain local and are excluded from the repository.
+
+## Phase 4 — Real-time acquisition auction engine
+
+### Implemented
+
+- Reused the Campaign model and added acquisition details, bid, and proxy bid records with constraints, indexes, foreign keys, and a migration. Campaign creation validates startup ownership, non-idea stage, seller declaration, transfer details, integer-paise price rules, reserve minimum, and schedule.
+- Implemented manual bidding and proxy updates through authenticated HTTP routes. PostgreSQL campaign row locking, database time, transactional durable idempotency, bounded retries, reserve protection, deterministic proxy tie-breaking, anti-sniping, version increments, and transactional outbox writes are shared by both flows.
+- Added pseudonymous bid history, owner-only proxy maximum reads, private reserve filtering, soft-close extension, deadline reconciliation, idempotent closure, reserve-qualified prospective buyer selection, and `NO_DEAL` results.
+- Added safe Socket.IO event delivery for bid, extension, result, campaign update, and campaign closure. Auction UI includes listing creation, manual and proxy bids, server-time countdown, public history, seller-reported rights, asset/transfer fields, and the Phase 5 documents placeholder.
+- Added [Acquisition Engine](docs/ACQUISITION_ENGINE.md) and [API reference](docs/API.md). Gemini is not used by acquisition bidding; its absent key does not block this phase.
+
+### Verification
+
+| Check                                                 | Status         | Evidence                                                                                                                                                                                                                                         |
+| ----------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Prisma schema validation and client generation        | PASS           | `npm run db:validate -w backend` and `npm run db:generate -w backend` succeeded.                                                                                                                                                                 |
+| ESLint                                                | PASS           | `npm run lint` succeeded after correcting a campaign UI branch.                                                                                                                                                                                  |
+| PostgreSQL/Redis integration and Phase 1–3 regression | PASS           | All five integration suites passed: 23/23 tests. Includes real PostgreSQL 10/50/100 concurrent-bid checks, duplicate idempotency, proxy ties/privacy, anti-sniping, reserve outcomes, closure, API permissions, and committed realtime delivery. |
+| Backend/frontend unit tests                           | PASS           | Backend 11/11; frontend 3/3.                                                                                                                                                                                                                     |
+| Frontend production build                             | PASS           | Vite build succeeded. Main JavaScript chunk is 596.69 kB and triggers Vite's 500 kB advisory.                                                                                                                                                    |
+| Prisma migrations                                     | PASS           | Ten migrations deployed to the isolated local development and test databases.                                                                                                                                                                    |
+| Browser visual/e2e acquisition walkthrough            | NOT TESTED     | Production build and API integration passed; no interactive browser walkthrough was run.                                                                                                                                                         |
+| OAuth configuration                                   | PASS           | Existing GIS credential flow and backend Google token verification are intact; frontend public client ID matches backend audience and local CORS includes `http://127.0.0.1:5173`.                                                               |
+| Live Google sign-in and Cloud Console origin          | NOT TESTED     | Requires an interactive Google credential and Google Cloud Console access to confirm the authorized JavaScript origin. Local ignored `frontend/.env.local` supplies Vite's public client ID; restart Vite to load it.                            |
+| Gemini-dependent features                             | NOT APPLICABLE | Acquisition bidding makes no Gemini request. The key is not required for Phase 4.                                                                                                                                                                |
+| Live hosted deployment                                | NOT TESTED     | No deployment verification was performed.                                                                                                                                                                                                        |
+
+### Limits and pending work
+
+The live Google sign-in cannot be exercised without browser interaction and confirmation of the authorized JavaScript origin in Google Cloud Console. Supporting documents/data room and Ask This Startup remain Phase 5. No payment, escrow, code transfer, or legal ownership transfer occurs. Test sources and local environment files remain excluded from Git.

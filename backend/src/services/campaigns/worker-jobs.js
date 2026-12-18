@@ -1,43 +1,101 @@
 // BullMQ scheduled jobs aur reconciliation campaign dates ko recover karte hain.
 // Outbox row PostgreSQL transaction ke baad Redis aur Socket.IO event me forward hoti hai.
+import { createAcquisitionService } from './acquisitions.js';
 const RECONCILE_JOB = 'reconcile-campaigns';
 const OUTBOX_JOB = 'dispatch-campaign-outbox';
 const MINUTE_MS = 60_000;
 
 export async function scheduleCampaignMaintenance(queue) {
-  await queue.upsertJobScheduler(RECONCILE_JOB, { every: 15_000 }, { name: RECONCILE_JOB, opts: { attempts: 3, backoff: { type: 'exponential', delay: 2_000 }, removeOnComplete: 25, removeOnFail: 100 } });
-  await queue.upsertJobScheduler(OUTBOX_JOB, { every: 2_000 }, { name: OUTBOX_JOB, opts: { attempts: 5, backoff: { type: 'exponential', delay: 2_000 }, removeOnComplete: 25, removeOnFail: 100 } });
+  await queue.upsertJobScheduler(
+    RECONCILE_JOB,
+    { every: 15_000 },
+    {
+      name: RECONCILE_JOB,
+      opts: {
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 2_000 },
+        removeOnComplete: 25,
+        removeOnFail: 100,
+      },
+    },
+  );
+  await queue.upsertJobScheduler(
+    OUTBOX_JOB,
+    { every: 2_000 },
+    {
+      name: OUTBOX_JOB,
+      opts: {
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 2_000 },
+        removeOnComplete: 25,
+        removeOnFail: 100,
+      },
+    },
+  );
 }
 
 async function transitionDueCampaigns(database, queue) {
+  const acquisitions = createAcquisitionService(database);
   const due = await database.$queryRaw`
-    SELECT id, version, status, starts_at, ends_at FROM campaigns
+    SELECT id, version, status, type, starts_at, ends_at FROM campaigns
     WHERE (status = 'SCHEDULED' AND starts_at <= clock_timestamp())
        OR (status IN ('SCHEDULED', 'ACTIVE') AND ends_at <= clock_timestamp())
     ORDER BY ends_at ASC LIMIT 100
   `;
   for (const candidate of due) {
+    // Acquisition expiry ko alag finalizer winner aur reserve ko transaction ke andar decide karta hai.
+    if (candidate.type === 'ACQUISITION') await acquisitions.closeExpired(candidate.id);
     await database.$transaction(async (tx) => {
-      const [campaign] = await tx.$queryRaw`SELECT * FROM campaigns WHERE id = ${candidate.id}::uuid FOR UPDATE`;
+      const [campaign] =
+        await tx.$queryRaw`SELECT * FROM campaigns WHERE id = ${candidate.id}::uuid FOR UPDATE`;
       if (!campaign) return;
       const [clock] = await tx.$queryRaw`SELECT clock_timestamp() AS now`;
       let nextStatus;
-      if (['SCHEDULED', 'ACTIVE'].includes(campaign.status) && campaign.ends_at <= clock.now) nextStatus = 'CLOSED';
-      else if (campaign.status === 'SCHEDULED' && campaign.starts_at <= clock.now) nextStatus = 'ACTIVE';
+      if (campaign.type === 'ACQUISITION' && campaign.ends_at <= clock.now) return;
+      if (['SCHEDULED', 'ACTIVE'].includes(campaign.status) && campaign.ends_at <= clock.now)
+        nextStatus = 'CLOSED';
+      else if (campaign.status === 'SCHEDULED' && campaign.starts_at <= clock.now)
+        nextStatus = 'ACTIVE';
       if (!nextStatus) return;
-      const updated = await tx.campaign.update({ where: { id: campaign.id }, data: { status: nextStatus, version: { increment: 1 } } });
-      await tx.outboxEvent.create({ data: {
-        type: nextStatus === 'CLOSED' ? 'campaign:closed' : 'campaign:updated',
-        dedupeKey: `lifecycle:${campaign.id}:${updated.version}`,
-        aggregateId: campaign.id,
-        payload: { campaignId: campaign.id, status: nextStatus, version: updated.version },
-      } });
+      const updated = await tx.campaign.update({
+        where: { id: campaign.id },
+        data: { status: nextStatus, version: { increment: 1 } },
+      });
+      await tx.outboxEvent.create({
+        data: {
+          type: nextStatus === 'CLOSED' ? 'campaign:closed' : 'campaign:updated',
+          dedupeKey: `lifecycle:${campaign.id}:${updated.version}`,
+          aggregateId: campaign.id,
+          payload: { campaignId: campaign.id, status: nextStatus, version: updated.version },
+        },
+      });
     });
     // Deterministic job IDs repeated reconciliation me duplicate activation/closure jobs rok dete hain.
     const activationDelay = Math.max(0, candidate.starts_at.getTime() - Date.now());
     const closureDelay = Math.max(0, candidate.ends_at.getTime() - Date.now());
-    if (candidate.status === 'SCHEDULED') await queue.add('activate-campaign', { campaignId: candidate.id }, { jobId: `campaign-activate-${candidate.id}`, delay: activationDelay, attempts: 5, backoff: { type: 'exponential', delay: 2_000 }, removeOnComplete: true });
-    await queue.add('close-campaign', { campaignId: candidate.id }, { jobId: `campaign-close-${candidate.id}`, delay: closureDelay, attempts: 5, backoff: { type: 'exponential', delay: 2_000 }, removeOnComplete: true });
+    if (candidate.status === 'SCHEDULED')
+      await queue.add(
+        'activate-campaign',
+        { campaignId: candidate.id },
+        {
+          jobId: `campaign-activate-${candidate.id}`,
+          delay: activationDelay,
+          attempts: 5,
+          backoff: { type: 'exponential', delay: 2_000 },
+          removeOnComplete: true,
+        },
+      );
+    await queue.add(
+      'close-campaign',
+      { campaignId: candidate.id },
+      {
+        jobId: `campaign-close-${candidate.id}-${candidate.ends_at.getTime()}`,
+        delay: closureDelay,
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 2_000 },
+        removeOnComplete: true,
+      },
+    );
   }
 
   const endingSoon = await database.$queryRaw`
@@ -47,27 +105,62 @@ async function transitionDueCampaigns(database, queue) {
     ORDER BY ends_at LIMIT 100
   `;
   for (const campaign of endingSoon) {
-    await database.outboxEvent.createMany({ data: [{
-      type: 'campaign:ending-soon', aggregateId: campaign.id,
-      dedupeKey: `ending-soon:${campaign.id}`,
-      payload: { campaignId: campaign.id, founderId: campaign.founder_id, version: campaign.version, endsAt: campaign.ends_at.toISOString() },
-    }], skipDuplicates: true });
+    await database.outboxEvent.createMany({
+      data: [
+        {
+          type: 'campaign:ending-soon',
+          aggregateId: campaign.id,
+          dedupeKey: `ending-soon:${campaign.id}`,
+          payload: {
+            campaignId: campaign.id,
+            founderId: campaign.founder_id,
+            version: campaign.version,
+            endsAt: campaign.ends_at.toISOString(),
+          },
+        },
+      ],
+      skipDuplicates: true,
+    });
   }
 }
 
 async function processDueJob(database, job) {
   const campaignId = job.data.campaignId;
   if (!campaignId) return;
+  if (job.name === 'close-campaign') {
+    const [campaign] =
+      await database.$queryRaw`SELECT type FROM campaigns WHERE id = ${campaignId}::uuid`;
+    if (campaign?.type === 'ACQUISITION')
+      return createAcquisitionService(database).closeExpired(campaignId);
+  }
   await database.$transaction(async (tx) => {
-    const [campaign] = await tx.$queryRaw`SELECT * FROM campaigns WHERE id = ${campaignId}::uuid FOR UPDATE`;
+    const [campaign] =
+      await tx.$queryRaw`SELECT * FROM campaigns WHERE id = ${campaignId}::uuid FOR UPDATE`;
     if (!campaign) return;
     const [clock] = await tx.$queryRaw`SELECT clock_timestamp() AS now`;
-    const nextStatus = job.name === 'close-campaign'
-      ? (['ACTIVE', 'SCHEDULED'].includes(campaign.status) && campaign.ends_at <= clock.now ? 'CLOSED' : null)
-      : (campaign.status === 'SCHEDULED' && campaign.starts_at <= clock.now && campaign.ends_at > clock.now ? 'ACTIVE' : null);
+    const nextStatus =
+      job.name === 'close-campaign'
+        ? ['ACTIVE', 'SCHEDULED'].includes(campaign.status) && campaign.ends_at <= clock.now
+          ? 'CLOSED'
+          : null
+        : campaign.status === 'SCHEDULED' &&
+            campaign.starts_at <= clock.now &&
+            campaign.ends_at > clock.now
+          ? 'ACTIVE'
+          : null;
     if (!nextStatus) return;
-    const updated = await tx.campaign.update({ where: { id: campaignId }, data: { status: nextStatus, version: { increment: 1 } } });
-    await tx.outboxEvent.create({ data: { type: nextStatus === 'CLOSED' ? 'campaign:closed' : 'campaign:updated', dedupeKey: `lifecycle:${campaignId}:${updated.version}`, aggregateId: campaignId, payload: { campaignId, status: nextStatus, version: updated.version } } });
+    const updated = await tx.campaign.update({
+      where: { id: campaignId },
+      data: { status: nextStatus, version: { increment: 1 } },
+    });
+    await tx.outboxEvent.create({
+      data: {
+        type: nextStatus === 'CLOSED' ? 'campaign:closed' : 'campaign:updated',
+        dedupeKey: `lifecycle:${campaignId}:${updated.version}`,
+        aggregateId: campaignId,
+        payload: { campaignId, status: nextStatus, version: updated.version },
+      },
+    });
   });
 }
 
@@ -94,40 +187,140 @@ async function dispatchOutbox(database, redis, queue) {
       let userId = payload.founderId;
       let activeProposalCount;
       let status = payload.status;
-      const campaignInfo = await database.campaign.findUnique({ where: { id: campaignId }, select: { founderId: true, startsAt: true, endsAt: true, version: true, status: true } });
+      const campaignInfo = await database.campaign.findUnique({
+        where: { id: campaignId },
+        select: { founderId: true, startsAt: true, endsAt: true, version: true, status: true },
+      });
       userId ??= campaignInfo?.founderId;
       userId = payload.notificationUserId ?? userId;
       if (event.type === 'campaign:scheduled' && campaignInfo) {
-        await queue.add('activate-campaign', { campaignId }, { jobId: `campaign-activate-${campaignId}`, delay: Math.max(0, campaignInfo.startsAt.getTime() - Date.now()), attempts: 5, backoff: { type: 'exponential', delay: 2_000 }, removeOnComplete: true });
+        await queue.add(
+          'activate-campaign',
+          { campaignId },
+          {
+            jobId: `campaign-activate-${campaignId}`,
+            delay: Math.max(0, campaignInfo.startsAt.getTime() - Date.now()),
+            attempts: 5,
+            backoff: { type: 'exponential', delay: 2_000 },
+            removeOnComplete: true,
+          },
+        );
       }
       if (['campaign:scheduled', 'campaign:activated'].includes(event.type) && campaignInfo) {
-        await queue.add('close-campaign', { campaignId }, { jobId: `campaign-close-${campaignId}`, delay: Math.max(0, campaignInfo.endsAt.getTime() - Date.now()), attempts: 5, backoff: { type: 'exponential', delay: 2_000 }, removeOnComplete: true });
+        await queue.add(
+          'close-campaign',
+          { campaignId },
+          {
+            jobId: `campaign-close-${campaignId}-${campaignInfo.endsAt.getTime()}`,
+            delay: Math.max(0, campaignInfo.endsAt.getTime() - Date.now()),
+            attempts: 5,
+            backoff: { type: 'exponential', delay: 2_000 },
+            removeOnComplete: true,
+          },
+        );
+      }
+      if (event.type === 'acquisition:bid-accepted' && payload.extended && campaignInfo) {
+        await queue.add(
+          'close-campaign',
+          { campaignId },
+          {
+            jobId: `campaign-close-${campaignId}-${new Date(payload.endsAt).getTime()}`,
+            delay: Math.max(0, new Date(payload.endsAt).getTime() - Date.now()),
+            attempts: 5,
+            backoff: { type: 'exponential', delay: 2_000 },
+            removeOnComplete: true,
+          },
+        );
       }
       if (event.type.includes('funding:proposal')) {
-        activeProposalCount = await database.fundingProposal.count({ where: { campaignId, status: 'ACTIVE' } });
-        const campaign = await database.campaign.findUnique({ where: { id: campaignId }, select: { founderId: true, version: true } });
+        activeProposalCount = await database.fundingProposal.count({
+          where: { campaignId, status: 'ACTIVE' },
+        });
+        const campaign = await database.campaign.findUnique({
+          where: { id: campaignId },
+          select: { founderId: true, version: true },
+        });
         userId = campaign?.founderId;
         payload.version = campaign?.version ?? payload.version;
       } else if (event.type.includes('partnership:proposal')) {
-        activeProposalCount = await database.partnershipProposal.count({ where: { campaignId, status: 'ACTIVE' } });
-        const campaign = await database.campaign.findUnique({ where: { id: campaignId }, select: { founderId: true, version: true } });
+        activeProposalCount = await database.partnershipProposal.count({
+          where: { campaignId, status: 'ACTIVE' },
+        });
+        const campaign = await database.campaign.findUnique({
+          where: { id: campaignId },
+          select: { founderId: true, version: true },
+        });
         userId = campaign?.founderId;
         payload.version = campaign?.version ?? payload.version;
       }
-      const publicType = event.type.replace('funding:', 'funding:').replace('partnership:', 'partnership:');
+      const publicType = event.type
+        .replace('funding:', 'funding:')
+        .replace('partnership:', 'partnership:');
       payload.version = campaignInfo?.version ?? payload.version;
       status ??= campaignInfo?.status;
-      await redis.publish('venturebid:campaign-events', JSON.stringify({ ...payload, campaignId, status, activeProposalCount, userId, type: publicType }));
-      if (userId) {
-        if (event.type !== 'campaign:selected') {
-          await database.notification.createMany({ data: [{ userId, campaignId, type: event.type, dedupeKey: `outbox:${event.id}:${userId}`, payload: { campaignId, ...(payload.proposalId && { proposalId: payload.proposalId }), ...(payload.endsAt && { endsAt: payload.endsAt }) } }], skipDuplicates: true });
+      await redis.publish(
+        'venturebid:campaign-events',
+        JSON.stringify({
+          ...payload,
+          campaignId,
+          status,
+          activeProposalCount,
+          userId,
+          type: publicType,
+        }),
+      );
+      const notificationUserIds = [
+        ...new Set(
+          payload.notificationUserIds ?? [payload.notificationUserId ?? userId].filter(Boolean),
+        ),
+      ];
+      for (const recipientId of notificationUserIds) {
+        const shouldNotify =
+          !['campaign:updated', 'acquisition:extended'].includes(event.type) &&
+          !(event.type === 'campaign:closed' && payload.result);
+        if (shouldNotify && event.type !== 'campaign:selected') {
+          await database.notification.createMany({
+            data: [
+              {
+                userId: recipientId,
+                campaignId,
+                type: event.type,
+                dedupeKey: `outbox:${event.id}:${recipientId}`,
+                payload: {
+                  campaignId,
+                  ...(payload.proposalId && { proposalId: payload.proposalId }),
+                  ...(payload.endsAt && { endsAt: payload.endsAt }),
+                },
+              },
+            ],
+            skipDuplicates: true,
+          });
         }
-        await redis.publish('venturebid:campaign-events', JSON.stringify({ type: 'notification:new', campaignId, userId, version: payload.version, status }));
+        await redis.publish(
+          'venturebid:campaign-events',
+          JSON.stringify({
+            type: 'notification:new',
+            campaignId,
+            userId: recipientId,
+            version: payload.version,
+            status,
+          }),
+        );
       }
-      await database.outboxEvent.update({ where: { id: event.id }, data: { processedAt: new Date() } });
+      await database.outboxEvent.update({
+        where: { id: event.id },
+        data: { processedAt: new Date() },
+      });
     } catch (error) {
-      await database.outboxEvent.update({ where: { id: event.id }, data: { availableAt: new Date(Date.now() + MINUTE_MS), attempts: { increment: 1 } } });
-      console.error('Campaign outbox event deferred', { id: event.id, type: event.type, error: error.code ?? error.name });
+      await database.outboxEvent.update({
+        where: { id: event.id },
+        data: { availableAt: new Date(Date.now() + MINUTE_MS), attempts: { increment: 1 } },
+      });
+      console.error('Campaign outbox event deferred', {
+        id: event.id,
+        type: event.type,
+        error: error.code ?? error.name,
+      });
       break;
     }
   }
@@ -136,6 +329,7 @@ async function dispatchOutbox(database, redis, queue) {
 export async function runCampaignJob(database, queue, redis, job) {
   if (job.name === RECONCILE_JOB) return transitionDueCampaigns(database, queue);
   if (job.name === OUTBOX_JOB) return dispatchOutbox(database, redis, queue);
-  if (job.name === 'activate-campaign' || job.name === 'close-campaign') return processDueJob(database, job);
+  if (job.name === 'activate-campaign' || job.name === 'close-campaign')
+    return processDueJob(database, job);
   throw new Error(`Unsupported campaign job: ${job.name}`);
 }

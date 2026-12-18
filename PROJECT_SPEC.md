@@ -51,4 +51,11 @@ After verifying each phase, commit and push the latest shareable files to [Satvi
 - Investors and prospective partners can submit proposals, revise them while a campaign is open, and view their revision history. Founders can compare active offers and select one only after closure. Offers are non-binding and selection does not imply payment, legal agreement, or ownership transfer.
 - Proposal submission and revision require an `Idempotency-Key`; request fingerprints and stored responses make retries safe. Campaign mutations write an outbox row in the same transaction. BullMQ workers reconcile campaign dates and dispatch notifications and Socket.IO events through Redis.
 - Public and private campaign visibility is enforced on API and socket room joins. Funding amounts use integer paise and ownership uses integer basis points. See [Campaign Engine](docs/CAMPAIGN_ENGINE.md) for API details and current limits.
-- Acquisition campaigns, document uploads, shortlist controls, and a user-facing notification inbox are not part of this phase's delivered functionality.
+- Acquisition auctions use the shared Campaign model and `AcquisitionCampaignDetails`, integer-paise manual/proxy bids, row-locked PostgreSQL transactions, durable idempotency, private reserve/proxy limits, anti-sniping, worker closure, and committed Socket.IO updates. They select a prospective buyer only; no money, code, or ownership transfers. See [Acquisition Engine](docs/ACQUISITION_ENGINE.md).
+
+## Phase 4 implementation
+
+- Founders can create a transferable software asset auction from an eligible published startup, make the required seller ownership declaration, publish or schedule the campaign, and edit or cancel only while eligible.
+- Authenticated manual bids and private proxy limits use PostgreSQL row locks, DB time, durable idempotency, bounded transaction retries, paise integers, reserve protection, deterministic tie-breaking, anti-sniping, campaign versioning, notification/outbox writes, and post-commit broadcasts.
+- BullMQ closes acquisition campaigns idempotently, selects a reserve-qualified prospective buyer or records `NO_DEAL`, and reconciles missed deadlines. See [Acquisition Engine](docs/ACQUISITION_ENGINE.md) and [API reference](docs/API.md).
+- Do not start Phase 5 until the user provides its prompt. Supporting documents and Ask This Startup remain Phase 5 work.

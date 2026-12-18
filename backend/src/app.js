@@ -27,6 +27,7 @@ import { createStartupImages } from './services/startups/startup-images.js';
 import { createStartupService } from './services/startups/startups.js';
 import { createCampaignService } from './services/campaigns/campaigns.js';
 import { createProposalService } from './services/campaigns/proposals.js';
+import { createAcquisitionService } from './services/campaigns/acquisitions.js';
 
 const MINUTE_MS = 60_000;
 
@@ -60,7 +61,7 @@ export function createApp({
     cors({
       origin: browser.corsOrigin,
       credentials: true,
-      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
       allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key', CSRF_HEADER],
     }),
   );
@@ -113,8 +114,9 @@ export function createApp({
   app.use(
     API_PREFIX,
     campaignRoutes({
-      campaigns: createCampaignService(database),
+      campaigns: createCampaignService(database, startupStorage),
       proposals: createProposalService(database),
+      acquisitions: createAcquisitionService(database),
       protect,
       optionalProtect: authenticateOptional(sessions),
       mutationLimit: limiter('campaign-mutations', 15, 90),
