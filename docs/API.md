@@ -2,6 +2,15 @@
 
 The API base path is `/api/v1`. Authenticated routes use the existing VentureBid bearer access token. Successful writes return JSON; validation errors use the shared API error structure. Currency inputs and outputs are decimal strings representing integer paise.
 
+## Password reset
+
+| Method | Path | Body | Notes |
+| ------ | ---- | ---- | ----- |
+| `POST` | `/auth/forgot-password` | `{ "email": "founder@example.com" }` | Sends a six-digit code when the account exists. The same generic `202` response is returned for unknown emails. |
+| `POST` | `/auth/reset-password` | `{ "email": "founder@example.com", "otp": "123456", "password": "new-long-password", "confirmPassword": "new-long-password" }` | Code expires after 10 minutes, allows at most five attempts, and is consumed once. A successful reset revokes all existing sessions. |
+
+Redis stores only an HMAC of each OTP. The API also rate-limits reset requests by IP and applies a per-email resend cooldown. Configure all `SMTP_*` values in `backend/.env` before enabling email delivery; keep the credentials private.
+
 ## Acquisition campaigns
 
 Create an acquisition draft with `POST /startups/:startupId/campaigns`. Send `type: "ACQUISITION"`, common campaign fields, and `details` containing `assetsIncluded`, `assetsExcluded`, `sellerOwnershipRights`, `licenseInformation`, `sourceCodeAvailability`, `demoUrl`, `technicalDocumentationUrl`, `businessModel`, `marketResearch`, `transferConditions`, `ownershipDeclarationAccepted: true`, `startingPricePaise`, `reservePricePaise`, `reservePricePublic`, and `minimumBidIncrementPaise`. The authenticated user must own a published startup beyond the idea stage. `reservePricePaise` must be greater than or equal to `startingPricePaise`; schedule end must follow start.

@@ -27,9 +27,10 @@ Add normalized models incrementally with real foreign keys, unique constraints, 
 
 - One account that can participate as a founder, investor, prospective co-founder or buyer.
 - Email/password registration and login with normalized unique email and bcrypt. Google login verifies signature, issuer, audience, expiry and verified email server-side and issues VentureBid JWTs. Verified Gmail and Google Workspace identities link to a matching existing account; conflicting Google identities require the account's existing sign-in method.
+- Password recovery sends a short-lived one-time code through configured SMTP, stores only an HMAC of the code in Redis, validates a new password and confirmation, and revokes existing sessions after a successful reset.
 - Short-lived bearer access JWT in browser memory and rotating refresh JWT in an HTTP-only cookie. Store hashes only. Support revocation, logout, protected routes and current-user endpoints. Use validated environment settings, secure cookies, exact CORS origins, CSRF checks, Helmet, rate limiting and centralized public errors.
 - Profile name, photo, professional headline, bio, skills, experience, interests and portfolio links. Cloudinary serves uploaded profile photographs.
-- API prefix `/api/v1`, with POST `/auth/register`, `/auth/login`, `/auth/google`, `/auth/refresh`, `/auth/logout`, GET `/auth/me`, GET/PATCH `/users/me`, POST `/users/me/avatar`, and GET `/health` and `/ready`.
+- API prefix `/api/v1`, with POST `/auth/register`, `/auth/login`, `/auth/google`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/refresh`, `/auth/logout`, GET `/auth/me`, GET/PATCH `/users/me`, POST `/users/me/avatar`, and GET `/health` and `/ready`.
 - Provide env examples, Docker and Compose with a pgvector-capable PostgreSQL image and Redis, Prisma migration, local scripts and setup instructions.
 - Execute tests for registration, duplicate email, login, wrong password, JWT verification and expiry, rotation, logout, protected routes, invalid Google credentials, profile ownership, database connectivity, Redis connectivity and migrations. Verify live Google/Cloudinary where credentials exist, otherwise mock the integration boundaries and report the live checks as blocked.
 

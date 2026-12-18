@@ -1,8 +1,24 @@
 import { Router } from 'express';
 import { validateBody } from '../middleware/validate.js';
-import { googleSchema, loginSchema, registerSchema } from '../validators/auth.js';
+import {
+  forgotPasswordSchema,
+  googleSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from '../validators/auth.js';
 
-export function authRoutes(controller, { protect, browserOnly, credentialsLimit, refreshLimit }) {
+export function authRoutes(
+  controller,
+  {
+    protect,
+    browserOnly,
+    credentialsLimit,
+    refreshLimit,
+    passwordResetRequestLimit,
+    passwordResetConfirmLimit,
+  },
+) {
   const router = Router();
   router.post(
     '/register',
@@ -12,6 +28,20 @@ export function authRoutes(controller, { protect, browserOnly, credentialsLimit,
     controller.register,
   );
   router.post('/login', browserOnly, credentialsLimit, validateBody(loginSchema), controller.login);
+  router.post(
+    '/forgot-password',
+    browserOnly,
+    passwordResetRequestLimit,
+    validateBody(forgotPasswordSchema),
+    controller.requestPasswordReset,
+  );
+  router.post(
+    '/reset-password',
+    browserOnly,
+    passwordResetConfirmLimit,
+    validateBody(resetPasswordSchema),
+    controller.resetPassword,
+  );
   router.post(
     '/google',
     browserOnly,

@@ -18,6 +18,8 @@ import { startupRoutes } from './routes/startups.js';
 import { campaignRoutes } from './routes/campaigns.js';
 import { createAccountService } from './services/auth/accounts.js';
 import { createGoogleVerifier } from './services/auth/google.js';
+import { createPasswordResetMailer } from './services/auth/password-reset-mailer.js';
+import { createPasswordResetService } from './services/auth/password-resets.js';
 import { createSessionService } from './services/auth/sessions.js';
 import { createTokenService } from './services/auth/tokens.js';
 import { createAvatarStorage, createStartupStorage } from './services/profile/cloudinary.js';
@@ -50,6 +52,12 @@ export function createApp({
     database,
     sessions,
     verifyGoogle ?? createGoogleVerifier(env.GOOGLE_CLIENT_ID),
+  );
+  const passwordResets = createPasswordResetService(
+    database,
+    redis,
+    createPasswordResetMailer(env),
+    env.JWT_REFRESH_SECRET,
   );
   const profiles = createProfileService(database, storage ?? createAvatarStorage(env));
   const protect = authenticate(sessions);
@@ -86,11 +94,13 @@ export function createApp({
   app.use(API_PREFIX, express.json({ limit: '32kb' }));
   app.use(
     `${API_PREFIX}/auth`,
-    authRoutes(createAuthController(env, accounts, sessions, profiles), {
+    authRoutes(createAuthController(env, accounts, sessions, profiles, passwordResets), {
       protect,
       browserOnly: browser.requireTrustedBrowser,
       credentialsLimit: limiter('credentials', 15, 30),
       refreshLimit: limiter('refresh', 5, 90),
+      passwordResetRequestLimit: limiter('password-reset-request', 15, 5),
+      passwordResetConfirmLimit: limiter('password-reset-confirm', 15, 10),
     }),
   );
   app.use(

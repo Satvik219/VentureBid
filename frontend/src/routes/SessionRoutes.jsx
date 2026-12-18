@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { AuthPage } from '@/pages/AuthPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { ExplorePage } from '@/pages/ExplorePage';
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
 import { HowItWorksPage } from '@/pages/HowItWorksPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { ProfilePage } from '@/pages/ProfilePage';
@@ -77,6 +78,7 @@ export function SessionRoutes() {
           }
         />
         <Route path="/login" element={<GuestRoute />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/register" element={<GuestRoute signUp />} />
         <Route
           path="/profile"

@@ -22,6 +22,21 @@ const schema = z
     JWT_REFRESH_SECRET: z.string().min(32),
     COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
     GOOGLE_CLIENT_ID: optionalText,
+    SMTP_HOST: optionalText,
+    SMTP_PORT: z.preprocess(
+      (value) => (value === '' || value == null ? undefined : value),
+      z.coerce.number().int().min(1).max(65535).optional(),
+    ),
+    SMTP_SECURE: z.preprocess(
+      (value) => (value === '' || value == null ? undefined : value),
+      z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+    ),
+    SMTP_USER: optionalText,
+    SMTP_PASSWORD: optionalText,
+    SMTP_FROM: z.preprocess(
+      (value) => (value === '' || value == null ? undefined : value),
+      z.email().optional(),
+    ),
     CLOUDINARY_CLOUD_NAME: optionalText,
     CLOUDINARY_API_KEY: optionalText,
     CLOUDINARY_API_SECRET: optionalText,
@@ -33,6 +48,20 @@ const schema = z
     }
     if (env.COOKIE_SAME_SITE === 'none' && env.NODE_ENV !== 'production') {
       invalid('COOKIE_SAME_SITE', 'SameSite=None requires production HTTPS');
+    }
+    const smtpFields = [
+      env.SMTP_HOST,
+      env.SMTP_PORT,
+      env.SMTP_SECURE,
+      env.SMTP_USER,
+      env.SMTP_PASSWORD,
+      env.SMTP_FROM,
+    ];
+    if (
+      smtpFields.some((value) => value !== undefined) &&
+      smtpFields.some((value) => value === undefined)
+    ) {
+      invalid('SMTP_HOST', 'Set all SMTP settings together to enable password reset email');
     }
     for (const origin of env.CLIENT_ORIGINS) {
       const url = URL.parse(origin);

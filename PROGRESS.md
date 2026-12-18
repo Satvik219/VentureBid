@@ -7,6 +7,7 @@ Verification date: 18 December 2026.
 ### Completed
 
 - React account portal with registration, login, a protected profile editor, session restore, logout, and optional Google Identity Services and Cloudinary integration.
+- Password recovery UI and API accept an email OTP, new password, and confirmation. Redis stores an expiring HMAC code; successful resets update the bcrypt hash and revoke existing sessions.
 - Express `/api/v1` with authentication, profile, avatar, liveness, and readiness endpoints. Helmet, exact-origin CORS, CSRF checks, Zod validation, Redis-backed rate limits, and centralized public errors.
 - PostgreSQL migration for users, sessions, and hashed refresh tokens. Prisma supports local migration development and release deployment.
 - BullMQ worker schedules and runs PostgreSQL cleanup for expired sessions. The same backend image can run the API or worker.
@@ -18,6 +19,8 @@ Verification date: 18 December 2026.
 | ----------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Registration and duplicate email rejection      | PASS       | Supertest with PostgreSQL verified normalization, a stored bcrypt hash, private response fields, and a 409 on duplicate email.                                                                                                            |
 | Password login and incorrect password rejection | PASS       | Supertest verified successful login, the current-user endpoint, and 401 on incorrect credentials.                                                                                                                                         |
+| Password reset implementation                   | NOT TESTED | Added email OTP issue/verify routes, Redis TTL and attempt cap, password confirmation, password hash update, and session revocation. No reset-flow test was run for this update.                                                                   |
+| Live password reset email                        | BLOCKED    | SMTP settings are not present in the local backend environment. Configure the `SMTP_*` values from `backend/.env.example` to send real email.                                                                                                     |
 | JWT verification and expiry                     | PASS       | Vitest exercised good signatures, wrong signatures and audiences, separate token types, and expired access and refresh tokens.                                                                                                            |
 | Refresh token rotation and replay               | PASS       | Supertest verified replacement, hashed storage, one success under concurrent refresh, and replay revocation.                                                                                                                              |
 | Logout and session revocation                   | PASS       | Supertest verified cookie clearing and revocation of the current access and refresh tokens while a separate session remained valid.                                                                                                       |

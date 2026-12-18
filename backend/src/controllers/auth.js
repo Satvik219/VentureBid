@@ -3,7 +3,7 @@
 import { API_PREFIX, REFRESH_COOKIE } from '../constants/security.js';
 import { getBearer } from '../middleware/authenticate.js';
 
-export function createAuthController(env, accounts, sessions, profiles) {
+export function createAuthController(env, accounts, sessions, profiles, passwordResets) {
   const cookie = {
     httpOnly: true,
     secure: env.NODE_ENV === 'production',
@@ -28,6 +28,16 @@ export function createAuthController(env, accounts, sessions, profiles) {
     },
     async google(request, response) {
       sendSession(response, await accounts.google(request.body.credential));
+    },
+    async requestPasswordReset(request, response) {
+      await passwordResets.request(request.body.email);
+      response.status(202).json({
+        message: 'If an account exists for that email, a reset code will be sent.',
+      });
+    },
+    async resetPassword(request, response) {
+      await passwordResets.reset(request.body);
+      response.json({ message: 'Password updated. Sign in with your new password.' });
     },
     async refresh(request, response) {
       sendSession(response, await sessions.rotate(request.cookies[REFRESH_COOKIE]));

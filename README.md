@@ -17,3 +17,5 @@ You can create an account, publish a startup listing, and search public listings
 Use Node.js 24 or newer. From the repository root, run `npm install` once, then `npm run dev:local` to start the API and frontend. Open the frontend at `http://localhost:5173` so its origin matches the local Google Identity Services configuration. Use `npm run build` to create a production frontend build and `npm run lint` for lint checks. See [DESIGN_NOTES.md](DESIGN_NOTES.md) for the frontend structure and the central design tokens.
 
 See [Campaign Engine](docs/CAMPAIGN_ENGINE.md) for funding and partnership flows. See [Acquisition Engine](docs/ACQUISITION_ENGINE.md) and the [API reference](docs/API.md) for acquisition bidding, privacy, and recovery behavior.
+
+Password recovery sends a one-time email code and stores its HMAC in Redis. Configure all `SMTP_*` values in `backend/.env` to enable delivery; see the [API reference](docs/API.md) for the OTP and reset flow.
