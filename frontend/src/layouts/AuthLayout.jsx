@@ -8,9 +8,9 @@ export function AuthLayout({ children }) {
         <img
           src={ventureBidLogo}
           alt="VentureBid"
-          width="48"
-          height="48"
-          className="mb-7 size-12 self-center"
+          width="64"
+          height="64"
+          className="mb-7 size-16 self-center"
         />
         <p className="max-w-lg text-3xl font-semibold leading-tight tracking-tight lg:text-4xl">
           Where innovation meets opportunity.
