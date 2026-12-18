@@ -1,10 +1,17 @@
-import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
+import ventureBidLogo from '@/assets/venturebid-logo.svg';
 
 export function AuthLayout({ children }) {
   return (
     <main className="auth-layout">
       <aside className="brand-panel">
-        <span className="mb-7 grid size-12 place-items-center rounded-2xl border border-white/25 bg-white/10"><ArrowUpRight size={25} strokeWidth={1.7} aria-hidden="true" /></span>
+        <img
+          src={ventureBidLogo}
+          alt="VentureBid"
+          width="48"
+          height="48"
+          className="mb-7 size-12 self-center"
+        />
         <p className="max-w-lg text-3xl font-semibold leading-tight tracking-tight lg:text-4xl">
           Where innovation meets opportunity.
         </p>
