@@ -95,7 +95,7 @@ export function ProfilePage() {
       <main className="mx-auto max-w-5xl px-5 py-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-3xl font-semibold tracking-tight">Your profile</h1>
-          <Button variant="outline" onClick={logout} disabled={busy}>
+          <Button variant="primary" onClick={logout} disabled={busy}>
             <LogOut size={16} aria-hidden="true" />
             {signingOut ? 'Signing out…' : 'Sign out'}
           </Button>
