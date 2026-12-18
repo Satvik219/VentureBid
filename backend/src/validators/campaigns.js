@@ -47,7 +47,7 @@ const partnershipDetails = z.strictObject({
   locationPreference: shortText(160).default('REMOTE'),
 });
 
-const acquisitionDetails = z.strictObject({
+const assetFields = {
   assetsIncluded: textList,
   assetsExcluded: z.array(shortText(240).min(1)).max(24).default([]),
   sellerOwnershipRights: shortText(3000).min(20),
@@ -59,11 +59,67 @@ const acquisitionDetails = z.strictObject({
   marketResearch: shortText(3000).min(10),
   transferConditions: shortText(3000).min(10),
   ownershipDeclarationAccepted: z.literal(true),
+};
+const auctionPriceFields = {
   startingPricePaise: acquisitionPaise,
   reservePricePaise: acquisitionPaise,
   reservePricePublic: z.boolean().default(false),
   minimumBidIncrementPaise: acquisitionPaise,
+};
+const acquisitionDetails = z.strictObject({ ...assetFields, ...auctionPriceFields });
+
+const modeFields = { title: common.title, description: common.description };
+const auctionFields = {
+  ...modeFields,
+  durationMinutes: z.number().int().min(1).max(1_100_000),
+  antiSniping: z.boolean().default(true),
+  details: acquisitionDetails,
+};
+const marketplaceFields = {
+  ...modeFields,
+  details: z.strictObject(assetFields),
+  expectedPricePaise: acquisitionPaise.nullable().optional(),
+  minimumOfferPaise: acquisitionPaise.nullable().optional(),
+  expectedPricePublic: z.boolean().default(false),
+  minimumOfferPublic: z.boolean().default(false),
+  offersCloseAt: timestamp.nullable().optional(),
+  negotiationAllowed: z.boolean().default(true),
+  marketplaceTerms: shortText(3000).default(''),
+};
+export const acquisitionModeSchema = z
+  .discriminatedUnion('sellingMode', [
+    z.strictObject({ ...auctionFields, sellingMode: z.literal('LIVE_NOW') }),
+    z.strictObject({
+      ...auctionFields,
+      sellingMode: z.literal('SCHEDULED_AUCTION'),
+      startsAt: timestamp,
+    }),
+    z.strictObject({ ...marketplaceFields, sellingMode: z.literal('OPEN_MARKETPLACE') }),
+  ])
+  .superRefine((input, context) => {
+    const market = input.sellingMode === 'OPEN_MARKETPLACE';
+    const floor = market ? input.minimumOfferPaise : input.details.startingPricePaise;
+    const price = market ? input.expectedPricePaise : input.details.reservePricePaise;
+    if (floor && price && BigInt(price) < BigInt(floor))
+      context.addIssue({
+        code: 'custom',
+        path: market ? ['expectedPricePaise'] : ['details', 'reservePricePaise'],
+        message: 'The price must be at least the minimum.',
+      });
+  });
+
+const offerTerms = {
+  amountPaise: acquisitionPaise,
+  terms: shortText(4000).min(1),
+  expiresAt: timestamp.nullable().optional(),
+};
+const offerRevision = { revision: z.number().int().positive() };
+export const acquisitionOfferSchema = z.strictObject({
+  ...offerTerms,
+  reason: shortText(2000).min(1),
 });
+export const acquisitionOfferRevisionSchema = z.strictObject({ ...offerRevision, ...offerTerms });
+export const acquisitionOfferDecisionSchema = z.strictObject(offerRevision);
 
 export const createCampaignSchema = z
   .discriminatedUnion('type', [

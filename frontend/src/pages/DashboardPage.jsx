@@ -13,6 +13,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useResource } from '@/hooks/use-resource';
 import { errorMessage } from '@/services/api';
 import { startupStages, startupStatuses } from '../../../shared/startup-options.js';
+import { CampaignNotifications } from '@/pages/AcquisitionMarketplace';
 
 const pendingFeatures = [
   [
@@ -37,11 +38,6 @@ const pendingFeatures = [
     'Selected offers will be available when campaigns can receive proposals.',
   ],
   ['watchlist', 'Watchlist', 'Saving startups to a watchlist is planned for a later phase.'],
-  [
-    'notifications',
-    'Notifications',
-    'Marketplace activity notifications are planned for a later phase.',
-  ],
 ];
 
 export function DashboardPage({ list = false }) {
@@ -88,6 +84,7 @@ export function DashboardPage({ list = false }) {
           {[
             ['Overview', '/dashboard', LayoutGrid],
             ['My Startups', '/dashboard/startups', LayoutList],
+            ['Acquisition Offers', '/dashboard/acquisition-offers', LayoutList],
             ['Profile settings', '/profile', UserRound],
           ].map(([label, to, Icon]) => (
             <NavLink
@@ -228,6 +225,7 @@ export function DashboardPage({ list = false }) {
             </>
           )
         )}
+        {!list && <CampaignNotifications />}
         {!list && (
           <section className="mt-8">
             <h2 className="text-xl font-semibold">Marketplace activity</h2>

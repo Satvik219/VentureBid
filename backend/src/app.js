@@ -18,10 +18,10 @@ import { startupRoutes } from './routes/startups.js';
 import { campaignRoutes } from './routes/campaigns.js';
 import { createAccountService } from './services/auth/accounts.js';
 import { createGoogleVerifier } from './services/auth/google.js';
-import { createPasswordResetMailer } from './services/auth/password-reset-mailer.js';
 import { createPasswordResetService } from './services/auth/password-resets.js';
 import { createSessionService } from './services/auth/sessions.js';
 import { createTokenService } from './services/auth/tokens.js';
+import { createEmailService } from './services/email/email-service.js';
 import { createAvatarStorage, createStartupStorage } from './services/profile/cloudinary.js';
 import { createProfileService } from './services/profile/profiles.js';
 import { createStartupDiscovery } from './services/startups/startup-discovery.js';
@@ -30,6 +30,13 @@ import { createStartupService } from './services/startups/startups.js';
 import { createCampaignService } from './services/campaigns/campaigns.js';
 import { createProposalService } from './services/campaigns/proposals.js';
 import { createAcquisitionService } from './services/campaigns/acquisitions.js';
+import { createMarketplaceOfferService } from './services/campaigns/marketplace-offers.js';
+import { demoArtwork } from './services/demo/artwork.js';
+import { dataRoomRoutes } from './routes/data-rooms.js';
+import { createStartupChat } from './services/data-room/chat.js';
+import { createDataRoom } from './services/data-room/data-room.js';
+import { createGemini } from './services/data-room/gemini.js';
+import { createPrivateDocumentStorage } from './services/data-room/private-documents.js';
 
 const MINUTE_MS = 60_000;
 
@@ -41,6 +48,9 @@ export function createApp({
   verifyGoogle,
   storage,
   startupStorage = createStartupStorage(env),
+  documentStorage = createPrivateDocumentStorage(env),
+  gemini = createGemini(env),
+  enqueueDocuments = async () => {},
   checks,
 }) {
   const app = express();
@@ -56,7 +66,7 @@ export function createApp({
   const passwordResets = createPasswordResetService(
     database,
     redis,
-    createPasswordResetMailer(env),
+    createEmailService(env),
     env.JWT_REFRESH_SECRET,
   );
   const profiles = createProfileService(database, storage ?? createAvatarStorage(env));
@@ -92,6 +102,12 @@ export function createApp({
   );
   app.use(`${API_PREFIX}/startups`, express.json({ limit: '96kb' }));
   app.use(API_PREFIX, express.json({ limit: '32kb' }));
+  if (env.NODE_ENV !== 'production')
+    app.get(`${API_PREFIX}/demo-assets/:slug/:kind`, (req, res, next) => {
+      const artwork = demoArtwork(req.params.slug, req.params.kind);
+      if (!artwork) return next();
+      res.type('image/svg+xml').send(artwork);
+    });
   app.use(
     `${API_PREFIX}/auth`,
     authRoutes(createAuthController(env, accounts, sessions, profiles, passwordResets), {
@@ -115,7 +131,8 @@ export function createApp({
     startupRoutes({
       discovery: createStartupDiscovery(database, startupStorage, env.NODE_ENV !== 'production'),
       startups: createStartupService(database, startupStorage),
-      images: createStartupImages(database, startupStorage),
+      images: createStartupImages(database, startupStorage, env.STARTUP_MAX_SCREENSHOTS),
+      media: env,
       protect,
       imageLimit: limiter('startup-images', 15, 30),
       mutationLimit: limiter('startup-mutations', 15, 90),
@@ -123,10 +140,28 @@ export function createApp({
   );
   app.use(
     API_PREFIX,
+    dataRoomRoutes({
+      dataRoom: createDataRoom({
+        database,
+        storage: documentStorage,
+        enqueue: enqueueDocuments,
+        env,
+      }),
+      chat: createStartupChat({ database, gemini, env }),
+      protect,
+      maxBytes: env.DOCUMENT_MAX_BYTES ?? 10 * 1024 * 1024,
+      mutationLimit: limiter('data-room-mutations', 15, 45),
+      chatLimit: limiter('startup-chat', 1, 10),
+    }),
+  );
+  app.use(
+    API_PREFIX,
     campaignRoutes({
-      campaigns: createCampaignService(database, startupStorage),
+      campaigns: createCampaignService(database, startupStorage, env.NODE_ENV !== 'production'),
       proposals: createProposalService(database),
       acquisitions: createAcquisitionService(database),
+      marketplace: createMarketplaceOfferService(database, documentStorage, env.NODE_ENV !== 'production'),
+      database,
       protect,
       optionalProtect: authenticateOptional(sessions),
       mutationLimit: limiter('campaign-mutations', 15, 90),

@@ -32,7 +32,8 @@ export function handleError(error, _request, response, next) {
       },
     });
   }
-  console.error('Request failed', { name: error.name, code: error.code, message: error.message });
+  // Prisma/provider messages request values include kar sakte hain; logs me sirf error class aur code rakho.
+  console.error('Request failed', { name: error.name, code: error.code });
   return response.status(500).json({
     error: { code: 'INTERNAL_ERROR', message: 'The request could not be completed.' },
   });

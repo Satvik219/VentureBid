@@ -32,9 +32,16 @@ model User {
   idempotencyRecords   IdempotencyRecord[]
   notifications        Notification[]
   acquisitionBids      AcquisitionBid[]
+  acquisitionOffers    AcquisitionOffer[]
+  auctionReminders     AuctionReminder[]
   proxyBids            ProxyBid[]
   acquisitionHighBids  AcquisitionCampaignDetails[] @relation("AcquisitionHighestBidder")
   acquisitionWinners   AcquisitionCampaignDetails[] @relation("AcquisitionWinner")
+
+  uploadedDocuments     StartupDocument[] @relation("DocumentUploader")
+  receivedDocuments     StartupDocument[] @relation("DocumentRecipient")
+  dataRoomAccess        DataRoomAccess[]
+  dataRoomChats         DataRoomChat[]
 
   @@map("users")
 }
@@ -122,6 +129,9 @@ model Startup {
   searchDocument  Unsupported("tsvector")? @default(dbgenerated()) @map("search_document")
   images          StartupImage[]
   campaigns       Campaign[]
+  documents       StartupDocument[]
+  dataRoomAccess  DataRoomAccess[]
+  dataRoomChats   DataRoomChat[]
 
   @@index([ownerId, updatedAt(sort: Desc)])
   @@index([status, visibility, publishedAt(sort: Desc)])
@@ -151,6 +161,31 @@ enum CampaignVisibility {
   PRIVATE
 }
 
+enum AcquisitionSellingMode {
+  LIVE_NOW
+  SCHEDULED_AUCTION
+  OPEN_MARKETPLACE
+}
+
+enum AcquisitionOfferStatus {
+  PENDING
+  COUNTERED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum AcquisitionOfferAction {
+  SUBMITTED
+  REVISED
+  COUNTERED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+}
+
 enum ProposalStatus {
   ACTIVE
   SELECTED
@@ -170,12 +205,22 @@ model Campaign {
   title                String                      @db.VarChar(140)
   description          String                      @db.VarChar(5000)
   startsAt             DateTime                    @map("starts_at") @db.Timestamptz(3)
-  endsAt               DateTime                    @map("ends_at") @db.Timestamptz(3)
+  endsAt               DateTime?                   @map("ends_at") @db.Timestamptz(3)
   status               CampaignStatus              @default(DRAFT)
   visibility           CampaignVisibility          @default(PRIVATE)
   offerVisibility      String                      @default("PRIVATE") @map("offer_visibility") @db.VarChar(20)
   version              Int                         @default(1)
   selectedProposalId   String?                     @map("selected_proposal_id") @db.Uuid
+  sellingMode          AcquisitionSellingMode?     @map("selling_mode")
+  auctionDurationMinutes Int?                      @map("auction_duration_minutes")
+  offersCloseAt        DateTime?                   @map("offers_close_at") @db.Timestamptz(3)
+  expectedPricePaise   BigInt?                     @map("expected_price_paise")
+  minimumOfferPaise    BigInt?                     @map("minimum_offer_paise")
+  expectedPricePublic  Boolean                     @default(false) @map("expected_price_public")
+  minimumOfferPublic   Boolean                     @default(false) @map("minimum_offer_public")
+  negotiationAllowed   Boolean                     @default(true) @map("negotiation_allowed")
+  marketplaceTerms     String                      @default("") @map("marketplace_terms") @db.VarChar(3000)
+  acceptedOfferId      String?                     @unique @map("accepted_offer_id") @db.Uuid
   createdAt            DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
   startup              Startup                     @relation(fields: [startupId], references: [id], onDelete: Cascade)
@@ -186,6 +231,9 @@ model Campaign {
   fundingProposals     FundingProposal[]
   partnershipProposals PartnershipProposal[]
   acquisitionBids     AcquisitionBid[]
+  acquisitionOffers   AcquisitionOffer[] @relation("CampaignOffers")
+  acceptedOffer       AcquisitionOffer?  @relation("AcceptedAcquisitionOffer", fields: [acceptedOfferId], references: [id], onDelete: SetNull)
+  auctionReminders    AuctionReminder[]
   idempotencyRecords   IdempotencyRecord[]
   notifications        Notification[]
   outboxEvents         OutboxEvent[]
@@ -237,11 +285,11 @@ model AcquisitionCampaignDetails {
   marketResearch                String          @map("market_research") @db.VarChar(3000)
   transferConditions            String          @map("transfer_conditions") @db.VarChar(3000)
   sellerDeclarationAcceptedAt   DateTime        @map("seller_declaration_accepted_at") @db.Timestamptz(3)
-  startingPricePaise            BigInt          @map("starting_price_paise")
-  reservePricePaise             BigInt          @map("reserve_price_paise")
+  startingPricePaise            BigInt?         @map("starting_price_paise")
+  reservePricePaise             BigInt?         @map("reserve_price_paise")
   reservePricePublic            Boolean         @default(false) @map("reserve_price_public")
-  minimumBidIncrementPaise      BigInt          @map("minimum_bid_increment_paise")
-  currentBidPaise               BigInt          @map("current_bid_paise")
+  minimumBidIncrementPaise      BigInt?         @map("minimum_bid_increment_paise")
+  currentBidPaise               BigInt?         @map("current_bid_paise")
   highestBidderId               String?         @map("highest_bidder_id") @db.Uuid
   highestBidder                  User?           @relation("AcquisitionHighestBidder", fields: [highestBidderId], references: [id], onDelete: SetNull)
   winnerId                      String?         @map("winner_id") @db.Uuid
@@ -254,6 +302,59 @@ model AcquisitionCampaignDetails {
   proxyBids                      ProxyBid[]
 
   @@map("acquisition_campaign_details")
+}
+
+model AcquisitionOffer {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  campaignId           String                 @map("campaign_id") @db.Uuid
+  buyerId              String                 @map("buyer_id") @db.Uuid
+  proposerId           String                 @map("proposer_id") @db.Uuid
+  status               AcquisitionOfferStatus @default(PENDING)
+  revision             Int                    @default(1)
+  amountPaise          BigInt                 @map("amount_paise")
+  terms                String                 @db.VarChar(4000)
+  reason               String                 @db.VarChar(2000)
+  expiresAt            DateTime?              @map("expires_at") @db.Timestamptz(3)
+  documentKey          String?                @map("document_key")
+  documentSize         Int?                   @map("document_size")
+  documentName         String?                @map("document_name") @db.VarChar(180)
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  campaign             Campaign               @relation("CampaignOffers", fields: [campaignId], references: [id], onDelete: Cascade)
+  selectedBy           Campaign?              @relation("AcceptedAcquisitionOffer")
+  buyer                User                   @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  history              AcquisitionOfferRevision[]
+
+  @@index([campaignId, buyerId])
+  @@index([status, expiresAt])
+  @@map("acquisition_offers")
+}
+
+model AcquisitionOfferRevision {
+  offerId        String                 @map("offer_id") @db.Uuid
+  revision       Int
+  actorId        String?                @map("actor_id") @db.Uuid
+  action         AcquisitionOfferAction
+  previousAmountPaise BigInt?           @map("previous_amount_paise")
+  previousTerms  String?                @map("previous_terms") @db.VarChar(4000)
+  amountPaise    BigInt                 @map("amount_paise")
+  terms          String                 @db.VarChar(4000)
+  expiresAt      DateTime?              @map("expires_at") @db.Timestamptz(3)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  offer          AcquisitionOffer       @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@id([offerId, revision])
+  @@map("acquisition_offer_revisions")
+}
+
+model AuctionReminder {
+  campaignId String   @map("campaign_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, userId])
+  @@map("auction_reminders")
 }
 
 model AcquisitionBid {
@@ -418,7 +519,113 @@ model StartupImage {
   kind      StartupImageKind
   position  Int
   publicId  String           @unique @map("public_id")
+  secureUrl String?          @map("secure_url")
 
   @@unique([startupId, kind, position])
   @@map("startup_images")
+}
+
+// Data room ki permission source tables PostgreSQL me authoritative rehti hain.
+enum DocumentVisibility {
+  OWNER_ONLY
+  PUBLIC_APPROVED
+  AUTHORIZED_PARTICIPANTS
+}
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+  NEEDS_OCR
+}
+enum DocumentType {
+  PITCH_DECK
+  BUSINESS_PLAN
+  FINANCIAL_REPORT
+  FINANCIAL_PROJECTION
+  MARKET_RESEARCH
+  TECHNICAL_DOCUMENTATION
+  ARCHITECTURE
+  PRODUCT_ROADMAP
+  DEPLOYMENT_GUIDE
+  SOFTWARE_LICENSE
+  OWNERSHIP_DECLARATION
+  TERM_SHEET
+}
+enum DataRoomAccessStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+}
+model StartupDocument {
+  id               String             @id @default(uuid()) @db.Uuid
+  startupId        String             @map("startup_id") @db.Uuid
+  startup          Startup            @relation(fields: [startupId], references: [id], onDelete: Restrict)
+  uploaderId       String             @map("uploader_id") @db.Uuid
+  uploader         User               @relation("DocumentUploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+  restrictedUserId String?            @map("restricted_user_id") @db.Uuid
+  restrictedUser   User?              @relation("DocumentRecipient", fields: [restrictedUserId], references: [id], onDelete: Restrict)
+  name             String             @db.VarChar(160)
+  type             DocumentType
+  visibility       DocumentVisibility
+  status           DocumentStatus     @default(PENDING)
+  allowAi          Boolean            @map("allow_ai")
+  storageKey       String             @unique @map("storage_key")
+  contentHash      String             @map("content_hash") @db.Char(64)
+  byteSize         Int                @map("byte_size")
+  processingToken  String?            @map("processing_token") @db.Uuid
+  errorCode        String?            @map("error_code")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz(3)
+  chunks           DocumentChunk[]
+
+  @@unique([startupId, contentHash])
+  @@index([startupId, status])
+  @@index([status, updatedAt])
+  @@map("startup_documents")
+}
+model DataRoomAccess {
+  id        String               @id @default(uuid()) @db.Uuid
+  startupId String               @map("startup_id") @db.Uuid
+  startup   Startup              @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  userId    String               @map("user_id") @db.Uuid
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    DataRoomAccessStatus @default(PENDING)
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([startupId, userId])
+  @@map("data_room_access")
+}
+model DocumentChunk {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  documentId         String                 @map("document_id") @db.Uuid
+  document           StartupDocument        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  pageNumber         Int                    @map("page_number")
+  chunkIndex         Int                    @map("chunk_index")
+  content            String
+  embeddingModel     String                 @map("embedding_model")
+  embeddingDimension Int                    @map("embedding_dimension")
+  embedding          Unsupported("vector")
+  searchDocument     Unsupported("tsvector")? @default(dbgenerated()) @map("search_document")
+
+  @@unique([documentId, pageNumber, chunkIndex])
+  @@index([documentId, embeddingModel, embeddingDimension])
+  @@map("document_chunks")
+}
+model DataRoomChat {
+  id                 String   @id @default(uuid()) @db.Uuid
+  startupId          String   @map("startup_id") @db.Uuid
+  startup            Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  userId             String   @map("user_id") @db.Uuid
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question           String   @db.VarChar(1500)
+  result             Json     @db.JsonB
+  contextDocumentIds String[] @map("context_document_ids") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([startupId, userId, createdAt(sort: Desc)])
+  @@map("data_room_chats")
 }

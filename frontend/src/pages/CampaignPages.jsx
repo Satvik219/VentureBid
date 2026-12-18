@@ -3,21 +3,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Clock3, Gavel, Handshake, TrendingUp } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/MarketStates';
+import { StartupDataRoom } from '@/components/StartupDataRoom';
+import { StartupCard } from '@/components/StartupCard';
 import { useAuth } from '@/hooks/use-auth';
 import { useResource } from '@/hooks/use-resource';
 import { errorMessage, publicRequest } from '@/services/api';
 import { clearIdempotencyKey, getIdempotencyKey, requestFingerprint } from '@/lib/idempotency';
 import { AcquisitionAuctionPanel } from '@/pages/AcquisitionPages';
-import { rupeesToPaise } from '@/lib/acquisition-money';
+import { MarketplaceOffersPanel, ScheduledAuctionReminder } from '@/pages/AcquisitionMarketplace';
+import { AcquisitionModeForm } from '@/pages/AcquisitionModeForm';
 
 const campaignKinds = {
-  FUNDING: { title: 'Funding Arena', icon: TrendingUp, link: '/funding' },
-  PARTNERSHIP: { title: 'Partnership Arena', icon: Handshake, link: '/partnerships' },
-  ACQUISITION: { title: 'Acquisition Arena', icon: Gavel, link: '/acquisitions' },
+  FUNDING: { title: 'Funding Arena', link: '/funding' },
+  PARTNERSHIP: { title: 'Partnership Arena', link: '/partnerships' },
+  ACQUISITION: { title: 'Acquisition Arena', link: '/acquisitions' },
 };
 const money = (paise) =>
   paise == null ? 'Not specified' : `₹${(Number(paise) / 100).toLocaleString('en-IN')}`;
@@ -31,11 +34,16 @@ export function CampaignDirectoryPage({ type }) {
       <span className="section-kicker">VentureBid marketplace</span>
       <h1 className="mt-2 text-3xl font-semibold">{config.title}</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        {type === 'FUNDING'
-          ? 'Review founder-led funding campaigns and submit a proposal that reflects both your investment and support.'
-          : 'Meet founders looking for complementary skills, experience, and shared commitment.'}
+        {
+          {
+            FUNDING: 'Explore startups seeking funding and submit a proposal for an open campaign.',
+            PARTNERSHIP: 'Meet founders looking for complementary skills and experience.',
+            ACQUISITION:
+              'Explore software and startup assets and place a bid in an open simulated auction.',
+          }[type]
+        }
       </p>
-      <div className="mt-7">
+      <div className="mt-7 scroll-mt-24" id="listing-preview">
         {loading ? (
           <LoadingSkeleton />
         ) : error ? (
@@ -43,7 +51,7 @@ export function CampaignDirectoryPage({ type }) {
         ) : data?.campaigns.length ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {data.campaigns.map((campaign) => (
-              <CampaignTile key={campaign.id} campaign={campaign} />
+              <StartupCard key={campaign.id} startup={campaign.startup} campaign={campaign} />
             ))}
           </div>
         ) : (
@@ -53,40 +61,6 @@ export function CampaignDirectoryPage({ type }) {
         )}
       </div>
     </main>
-  );
-}
-
-function CampaignTile({ campaign }) {
-  const Icon = campaignKinds[campaign.type]?.icon ?? TrendingUp;
-  return (
-    <article className="startup-card rounded-2xl border border-border bg-white p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <span className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-800">
-            {campaign.status.toLowerCase()}
-          </span>
-          <h2 className="mt-3 text-lg font-semibold">{campaign.title}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {campaign.startup?.name ?? 'Startup campaign'}
-          </p>
-        </div>
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-100 text-primary">
-          <Icon size={20} />
-        </span>
-      </div>
-      <p className="mt-4 line-clamp-3 text-sm leading-6 text-charcoal">{campaign.description}</p>
-      <div className="mt-4 flex justify-between border-t border-border pt-4 text-xs text-muted-foreground">
-        <span>
-          {campaign.activeProposalCount} {campaign.type === 'ACQUISITION' ? 'bids' : 'proposals'}
-        </span>
-        <span>Closes {new Date(campaign.endsAt).toLocaleDateString()}</span>
-      </div>
-      <Button asChild variant="primary" className="mt-4 w-full">
-        <Link to={`/campaigns/${campaign.id}`}>
-          View campaign <ArrowRight size={15} />
-        </Link>
-      </Button>
-    </article>
   );
 }
 
@@ -103,6 +77,15 @@ export function CampaignDetailPage() {
   retryRef.current = retry;
   latestVersion.current = data?.campaign?.version ?? latestVersion.current;
   const campaign = data?.campaign;
+  const scheduledStart = campaign?.status === 'SCHEDULED' ? campaign.startsAt : null;
+  useEffect(() => {
+    if (!scheduledStart) return undefined;
+    const timer = setTimeout(
+      () => retryRef.current(),
+      Math.min(2_147_483_647, Math.max(2_000, new Date(scheduledStart).getTime() - Date.now())),
+    );
+    return () => clearTimeout(timer);
+  }, [scheduledStart, data]);
   useEffect(() => {
     const accessToken = getAccessToken();
     if (!accessToken || !campaignId) return undefined;
@@ -112,6 +95,7 @@ export function CampaignDetailPage() {
     });
     const eventNames = [
       'campaign:updated',
+      'campaign:activated',
       'campaign:closed',
       'funding:proposal-received',
       'funding:proposal-revised',
@@ -168,7 +152,12 @@ export function CampaignDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <span className="section-kicker">
-              {campaign.type.toLowerCase()} campaign · {campaign.status.toLowerCase()}
+              {campaign.type.toLowerCase()} campaign ·{' '}
+              {campaign.type === 'ACQUISITION' && campaign.status === 'ACTIVE'
+                ? campaign.sellingMode === 'OPEN_MARKETPLACE'
+                  ? 'marketplace'
+                  : 'live now'
+                : campaign.status.toLowerCase().replaceAll('_', ' ')}
             </span>
             <h1 className="mt-2 text-3xl font-semibold">{campaign.title}</h1>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -186,7 +175,7 @@ export function CampaignDetailPage() {
         </p>
         {campaign.isFounder && <CampaignOwnerActions campaign={campaign} request={request} />}
         {campaign.isFounder && campaign.type === 'ACQUISITION' && campaign.status === 'DRAFT' && (
-          <AcquisitionDraftEditor campaign={campaign} request={request} />
+          <AcquisitionModeForm campaign={campaign} />
         )}
       </section>
       <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
@@ -194,13 +183,18 @@ export function CampaignDetailPage() {
         reconnection.
       </p>
       <div className="mt-7">
-        {campaign.type === 'ACQUISITION' ? (
-          <AcquisitionAuctionPanel
-            key={`${campaign.id}:${eventVersion}`}
-            campaign={campaign}
-            serverTime={campaign.serverTime}
-            version={eventVersion}
-          />
+        {campaign.sellingMode === 'OPEN_MARKETPLACE' ? (
+          <MarketplaceOffersPanel campaign={campaign} onAccepted={retry} />
+        ) : campaign.type === 'ACQUISITION' ? (
+          <div className="space-y-4">
+            {campaign.status === 'SCHEDULED' && <ScheduledAuctionReminder campaign={campaign} />}
+            <AcquisitionAuctionPanel
+              key={`${campaign.id}:${eventVersion}`}
+              campaign={campaign}
+              serverTime={campaign.serverTime}
+              version={eventVersion}
+            />
+          </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
             {campaign.isFounder ? (
@@ -220,6 +214,7 @@ export function CampaignDetailPage() {
           </div>
         )}
       </div>
+      {campaign.startupId && <StartupDataRoom startupId={campaign.startupId} />}
     </main>
   );
 }
@@ -233,7 +228,9 @@ function CampaignOwnerActions({ campaign, request }) {
       toast.success(
         action === 'publish'
           ? `Campaign ${result.campaign.status.toLowerCase()}`
-          : 'Campaign cancelled',
+          : action === 'no-deal'
+            ? 'Listing closed'
+            : 'Campaign cancelled',
       );
       window.location.reload();
     } catch (error) {
@@ -251,10 +248,43 @@ function CampaignOwnerActions({ campaign, request }) {
       : ['DRAFT', 'SCHEDULED', 'ACTIVE'].includes(campaign.status);
   return (
     <div className="mt-6 flex flex-wrap gap-2">
-      {campaign.status === 'DRAFT' && (
-        <Button variant="primary" disabled={busy} onClick={() => transition('publish')}>
-          Publish campaign
+      {campaign.sellingMode === 'OPEN_MARKETPLACE' && campaign.status === 'ACTIVE' && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm('Close this listing and end the remaining negotiations?'))
+              void transition('no-deal');
+          }}
+        >
+          Close listing
         </Button>
+      )}
+      {campaign.status === 'DRAFT' && (
+        <>
+          {campaign.type === 'ACQUISITION' && (
+            <Button asChild variant="outline">
+              <a href="#listing-preview">Preview listing</a>
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            disabled={busy}
+            onClick={() => {
+              if (
+                campaign.type !== 'ACQUISITION' ||
+                window.confirm(
+                  campaign.sellingMode === 'LIVE_NOW'
+                    ? 'Publish this listing and open the auction for bids?'
+                    : 'Publish this acquisition listing?',
+                )
+              )
+                void transition('publish');
+            }}
+          >
+            {campaign.type === 'ACQUISITION' ? 'Publish listing' : 'Publish campaign'}
+          </Button>
+        </>
       )}
       {canCancel && (
         <Button disabled={busy} variant="outline" onClick={() => transition('cancel')}>
@@ -267,205 +297,6 @@ function CampaignOwnerActions({ campaign, request }) {
         </Button>
       )}
     </div>
-  );
-}
-
-function AcquisitionDraftEditor({ campaign, request }) {
-  const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  if (!editing)
-    return (
-      <Button variant="outline" className="mt-3" onClick={() => setEditing(true)}>
-        Edit auction draft
-      </Button>
-    );
-  const details = campaign.acquisitionDetails;
-  const submit = async (event) => {
-    event.preventDefault();
-    setBusy(true);
-    try {
-      const values = new FormData(event.currentTarget);
-      const value = (name) => String(values.get(name) ?? '').trim();
-      const localDate = (name) => new Date(value(name)).toISOString();
-      await request(`/campaigns/${campaign.id}`, {
-        method: 'PATCH',
-        data: {
-          title: value('title'),
-          description: value('description'),
-          startsAt: localDate('startsAt'),
-          endsAt: localDate('endsAt'),
-          details: {
-            assetsIncluded: value('assetsIncluded')
-              .split(/\r?\n/)
-              .map((asset) => asset.trim())
-              .filter(Boolean),
-            assetsExcluded: value('assetsExcluded')
-              .split(/\r?\n/)
-              .map((asset) => asset.trim())
-              .filter(Boolean),
-            sellerOwnershipRights: value('sellerOwnershipRights'),
-            licenseInformation: value('licenseInformation'),
-            sourceCodeAvailability: value('sourceCodeAvailability'),
-            demoUrl: value('demoUrl'),
-            technicalDocumentationUrl: value('technicalDocumentationUrl'),
-            businessModel: value('businessModel'),
-            marketResearch: value('marketResearch'),
-            transferConditions: value('transferConditions'),
-            startingPricePaise: rupeesToPaise(value('startingPrice')),
-            reservePricePaise: rupeesToPaise(value('reservePrice')),
-            reservePricePublic: value('reserveMode') === 'PUBLIC',
-            minimumBidIncrementPaise: rupeesToPaise(value('minimumIncrement')),
-          },
-        },
-      });
-      toast.success('Auction draft updated');
-      window.location.reload();
-    } catch (error) {
-      toast.error(errorMessage(error, 'Could not update the auction draft.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const localValue = (timestamp) => {
-    const date = new Date(timestamp);
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-  };
-  const rupees = (amount) =>
-    `${BigInt(amount ?? 0) / 100n}.${String(BigInt(amount ?? 0) % 100n).padStart(2, '0')}`;
-  const textArea = (name, label, initial, required = true) => (
-    <label className="sm:col-span-2" key={name}>
-      <span className="mb-1.5 block text-sm font-medium">{label}</span>
-      <textarea
-        name={name}
-        defaultValue={initial ?? ''}
-        rows="3"
-        required={required}
-        className="field"
-      />
-    </label>
-  );
-  const input = (name, label, initial, type = 'text', step) => (
-    <label key={name}>
-      <span className="mb-1.5 block text-sm font-medium">{label}</span>
-      <input
-        name={name}
-        type={type}
-        defaultValue={initial ?? ''}
-        required
-        className="field"
-        {...(step && { step })}
-      />
-    </label>
-  );
-  return (
-    <form
-      onSubmit={submit}
-      className="mt-5 grid gap-4 rounded-2xl border border-violet-200 bg-white p-5 sm:grid-cols-2"
-    >
-      <h2 className="sm:col-span-2 text-lg font-semibold">Edit acquisition draft</h2>
-      {input('title', 'Auction title', campaign.title)}
-      <label>
-        <span className="mb-1.5 block text-sm font-medium">Source code status</span>
-        <select
-          name="sourceCodeAvailability"
-          defaultValue={details.sourceCodeAvailability}
-          className="field"
-        >
-          <option value="AVAILABLE">Available</option>
-          <option value="PARTIAL">Partially available</option>
-          <option value="NOT_INCLUDED">Not included</option>
-          <option value="NOT_APPLICABLE">Not applicable</option>
-        </select>
-      </label>
-      {textArea('description', 'Description', campaign.description)}
-      {textArea(
-        'assetsIncluded',
-        'Assets included (one per line)',
-        details.assetsIncluded?.join('\n'),
-      )}
-      {textArea(
-        'assetsExcluded',
-        'Assets excluded (one per line)',
-        details.assetsExcluded?.join('\n'),
-        false,
-      )}
-      {textArea(
-        'sellerOwnershipRights',
-        'Seller-reported ownership rights',
-        details.sellerOwnershipRights,
-      )}
-      {textArea('licenseInformation', 'Software licensing', details.licenseInformation)}
-      {input('demoUrl', 'Working demonstration URL', details.demoUrl, 'url')}
-      {input(
-        'technicalDocumentationUrl',
-        'Technical documentation URL',
-        details.technicalDocumentationUrl,
-        'url',
-      )}
-      {textArea('businessModel', 'Business model', details.businessModel)}
-      {textArea('marketResearch', 'Market research', details.marketResearch)}
-      {textArea('transferConditions', 'Transfer conditions', details.transferConditions)}
-      {input(
-        'startingPrice',
-        'Starting price (INR)',
-        rupees(details.startingPricePaise),
-        'number',
-        '0.01',
-      )}
-      {input(
-        'reservePrice',
-        'Reserve price (INR)',
-        rupees(details.reservePricePaise),
-        'number',
-        '0.01',
-      )}
-      {input(
-        'minimumIncrement',
-        'Minimum bid increment (INR)',
-        rupees(details.minimumBidIncrementPaise),
-        'number',
-        '0.01',
-      )}
-      <label>
-        <span className="mb-1.5 block text-sm font-medium">Reserve visibility</span>
-        <select
-          name="reserveMode"
-          defaultValue={details.reservePricePublic ? 'PUBLIC' : 'PRIVATE'}
-          className="field"
-        >
-          <option value="PRIVATE">Private reserve</option>
-          <option value="PUBLIC">Public reserve</option>
-        </select>
-      </label>
-      <label>
-        <span className="mb-1.5 block text-sm font-medium">Starts</span>
-        <input
-          name="startsAt"
-          type="datetime-local"
-          defaultValue={localValue(campaign.startsAt)}
-          required
-          className="field"
-        />
-      </label>
-      <label>
-        <span className="mb-1.5 block text-sm font-medium">Deadline</span>
-        <input
-          name="endsAt"
-          type="datetime-local"
-          defaultValue={localValue(campaign.endsAt)}
-          required
-          className="field"
-        />
-      </label>
-      <div className="sm:col-span-2 flex gap-2">
-        <Button type="submit" variant="primary" disabled={busy}>
-          {busy ? 'Saving…' : 'Save draft'}
-        </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => setEditing(false)}>
-          Cancel edit
-        </Button>
-      </div>
-    </form>
   );
 }
 
@@ -849,43 +680,19 @@ export function CreateCampaignPage() {
               purpose: value('purpose'),
               investorRequirements: value('requirements'),
             }
-          : type === 'PARTNERSHIP'
-            ? {
-                requiredSkills: value('skills')
-                  .split(',')
-                  .map((skill) => skill.trim())
-                  .filter(Boolean),
-                desiredExperience: value('experience'),
-                responsibilities: value('responsibilities'),
-                weeklyHours: Number(value('hours')) || null,
-                capitalContributionPaise: null,
-                minOwnershipBps: Math.round(Number(value('minOwnership') || 0) * 100),
-                maxOwnershipBps: Math.round(Number(value('maxOwnership') || 100) * 100),
-                locationPreference: value('location') || 'REMOTE',
-              }
-            : {
-                assetsIncluded: value('assetsIncluded')
-                  .split(/\r?\n/)
-                  .map((asset) => asset.trim())
-                  .filter(Boolean),
-                assetsExcluded: value('assetsExcluded')
-                  .split(/\r?\n/)
-                  .map((asset) => asset.trim())
-                  .filter(Boolean),
-                sellerOwnershipRights: value('sellerOwnershipRights'),
-                licenseInformation: value('licenseInformation'),
-                sourceCodeAvailability: value('sourceCodeAvailability'),
-                demoUrl: value('demoUrl'),
-                technicalDocumentationUrl: value('technicalDocumentationUrl'),
-                businessModel: value('businessModel'),
-                marketResearch: value('marketResearch'),
-                transferConditions: value('transferConditions'),
-                ownershipDeclarationAccepted: form.get('ownershipDeclarationAccepted') === 'on',
-                startingPricePaise: rupeesToPaise(value('startingPrice')),
-                reservePricePaise: rupeesToPaise(value('reservePrice')),
-                reservePricePublic: value('reserveMode') === 'PUBLIC',
-                minimumBidIncrementPaise: rupeesToPaise(value('minimumIncrement')),
-              };
+          : {
+              requiredSkills: value('skills')
+                .split(',')
+                .map((skill) => skill.trim())
+                .filter(Boolean),
+              desiredExperience: value('experience'),
+              responsibilities: value('responsibilities'),
+              weeklyHours: Number(value('hours')) || null,
+              capitalContributionPaise: null,
+              minOwnershipBps: Math.round(Number(value('minOwnership') || 0) * 100),
+              maxOwnershipBps: Math.round(Number(value('maxOwnership') || 100) * 100),
+              locationPreference: value('location') || 'REMOTE',
+            };
       const payload = {
         type,
         title: value('title'),
@@ -893,7 +700,7 @@ export function CreateCampaignPage() {
         startsAt: date('startsAt'),
         endsAt: date('endsAt'),
         visibility: 'PUBLIC',
-        offerVisibility: type === 'ACQUISITION' ? 'PRIVATE' : value('visibility') || 'PRIVATE',
+        offerVisibility: value('visibility') || 'PRIVATE',
         details,
       };
       const result = await request(`/startups/${startupId}/campaigns`, {
@@ -917,30 +724,15 @@ export function CreateCampaignPage() {
           ['purpose', 'Funding purpose', 'text'],
           ['requirements', 'Investor requirements', 'text'],
         ]
-      : type === 'PARTNERSHIP'
-        ? [
-            ['skills', 'Required skills (comma separated)', 'text'],
-            ['experience', 'Desired experience', 'text'],
-            ['responsibilities', 'Responsibilities', 'text'],
-            ['hours', 'Expected hours per week', 'number'],
-            ['minOwnership', 'Minimum ownership (%)', 'number'],
-            ['maxOwnership', 'Maximum ownership (%)', 'number'],
-            ['location', 'Location or remote preference', 'text'],
-          ]
-        : [
-            ['assetsIncluded', 'Assets included (one per line)', 'textarea'],
-            ['assetsExcluded', 'Assets excluded (one per line)', 'textarea'],
-            ['sellerOwnershipRights', 'Seller-reported ownership rights', 'textarea'],
-            ['licenseInformation', 'Software licensing information', 'textarea'],
-            ['demoUrl', 'Working demonstration URL', 'url'],
-            ['technicalDocumentationUrl', 'Technical documentation URL', 'url'],
-            ['businessModel', 'Business model', 'textarea'],
-            ['marketResearch', 'Market research', 'textarea'],
-            ['transferConditions', 'Transfer conditions', 'textarea'],
-            ['startingPrice', 'Starting price (₹)', 'number'],
-            ['reservePrice', 'Reserve price (₹)', 'number'],
-            ['minimumIncrement', 'Minimum bid increment (₹)', 'number'],
-          ];
+      : [
+          ['skills', 'Required skills (comma separated)', 'text'],
+          ['experience', 'Desired experience', 'text'],
+          ['responsibilities', 'Responsibilities', 'text'],
+          ['hours', 'Expected hours per week', 'number'],
+          ['minOwnership', 'Minimum ownership (%)', 'number'],
+          ['maxOwnership', 'Maximum ownership (%)', 'number'],
+          ['location', 'Location or remote preference', 'text'],
+        ];
   return (
     <main className="site-container max-w-3xl py-8 sm:py-10">
       <Link to="/dashboard/startups" className="text-link inline-flex items-center gap-2 text-sm">
@@ -948,8 +740,8 @@ export function CreateCampaignPage() {
       </Link>
       <h1 className="mt-4 text-3xl font-semibold">Create a campaign</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Create a funding or partnership campaign, or auction an existing software asset from your
-        published startup.
+        Seek funding, find a partner, or sell an existing startup asset through an auction or
+        private offers.
       </p>
       <div className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-3">
         {Object.entries(campaignKinds).map(([kind, item]) => (
@@ -963,95 +755,49 @@ export function CreateCampaignPage() {
           </button>
         ))}
       </div>
-      <form onSubmit={submit} className="card mt-5 grid gap-4 sm:grid-cols-2">
-        <label className="sm:col-span-2">
-          <span className="mb-1.5 block text-sm font-medium">Campaign title</span>
-          <input name="title" required minLength="5" maxLength="140" className="field" />
-        </label>
-        <label className="sm:col-span-2">
-          <span className="mb-1.5 block text-sm font-medium">Description</span>
-          <textarea name="description" required minLength="20" rows="4" className="field" />
-        </label>
-        {fields.map(([name, label, inputType]) => (
-          <label
-            key={name}
-            className={
-              [
-                'purpose',
-                'requirements',
-                'responsibilities',
-                'assetsIncluded',
-                'assetsExcluded',
-                'sellerOwnershipRights',
-                'licenseInformation',
-                'businessModel',
-                'marketResearch',
-                'transferConditions',
-              ].includes(name)
-                ? 'sm:col-span-2'
-                : ''
-            }
-          >
-            <span className="mb-1.5 block text-sm font-medium">{label}</span>
-            {inputType === 'textarea' ? (
-              <textarea name={name} rows="3" required className="field" />
-            ) : (
-              <input
-                name={name}
-                type={inputType}
-                min={inputType === 'number' ? '0' : undefined}
-                required
-                className="field"
-              />
-            )}
+      {type === 'ACQUISITION' ? (
+        <AcquisitionModeForm startupId={startupId} />
+      ) : (
+        <form onSubmit={submit} className="card mt-5 grid gap-4 sm:grid-cols-2">
+          <label className="sm:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium">Campaign title</span>
+            <input name="title" required minLength="5" maxLength="140" className="field" />
           </label>
-        ))}
-        {type === 'ACQUISITION' && (
-          <>
-            <label>
-              <span className="mb-1.5 block text-sm font-medium">Source code availability</span>
-              <select name="sourceCodeAvailability" className="field">
-                <option value="AVAILABLE">Available</option>
-                <option value="PARTIAL">Partially available</option>
-                <option value="NOT_INCLUDED">Not included</option>
-                <option value="NOT_APPLICABLE">Not applicable</option>
-              </select>
+          <label className="sm:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium">Description</span>
+            <textarea name="description" required minLength="20" rows="4" className="field" />
+          </label>
+          {fields.map(([name, label, inputType]) => (
+            <label
+              key={name}
+              className={
+                ['purpose', 'requirements', 'responsibilities'].includes(name)
+                  ? 'sm:col-span-2'
+                  : ''
+              }
+            >
+              <span className="mb-1.5 block text-sm font-medium">{label}</span>
+              {inputType === 'textarea' ? (
+                <textarea name={name} rows="3" required className="field" />
+              ) : (
+                <input
+                  name={name}
+                  type={inputType}
+                  min={inputType === 'number' ? '0' : undefined}
+                  required
+                  className="field"
+                />
+              )}
             </label>
-            <label>
-              <span className="mb-1.5 block text-sm font-medium">Reserve visibility</span>
-              <select name="reserveMode" className="field">
-                <option value="PRIVATE">Private reserve</option>
-                <option value="PUBLIC">Public reserve</option>
-              </select>
-            </label>
-            <label className="sm:col-span-2 flex items-start gap-3 rounded-xl bg-violet-50 p-4 text-sm leading-6 text-deep">
-              <input
-                name="ownershipDeclarationAccepted"
-                type="checkbox"
-                required
-                className="mt-1 size-4 accent-violet-700"
-              />
-              <span>
-                I confirm I have the rights to transfer these assets and have not included stolen
-                code or confidential employer-owned work. This is my declaration; VentureBid does
-                not independently verify ownership.
-              </span>
-            </label>
-            <p className="sm:col-span-2 rounded-xl border border-violet-200 bg-white p-3 text-xs leading-5 text-muted-foreground">
-              Do not list a raw startup idea as an existing asset. List only an existing product or
-              software asset that you can transfer.
-            </p>
-          </>
-        )}
-        <label>
-          <span className="mb-1.5 block text-sm font-medium">Starts (your local time)</span>
-          <input name="startsAt" type="datetime-local" required className="field" />
-        </label>
-        <label>
-          <span className="mb-1.5 block text-sm font-medium">Deadline (your local time)</span>
-          <input name="endsAt" type="datetime-local" required className="field" />
-        </label>
-        {type !== 'ACQUISITION' && (
+          ))}
+          <label>
+            <span className="mb-1.5 block text-sm font-medium">Starts (your local time)</span>
+            <input name="startsAt" type="datetime-local" required className="field" />
+          </label>
+          <label>
+            <span className="mb-1.5 block text-sm font-medium">Deadline (your local time)</span>
+            <input name="endsAt" type="datetime-local" required className="field" />
+          </label>
           <label className="sm:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">Offer visibility</span>
             <select name="visibility" className="field">
@@ -1060,15 +806,15 @@ export function CreateCampaignPage() {
               <option value="PUBLIC_TERMS">Show offer terms publicly</option>
             </select>
           </label>
-        )}
-        <p className="sm:col-span-2 text-xs leading-5 text-muted-foreground">
-          Your campaign is saved as a draft first. Publish from the campaign page after reviewing
-          its details.
-        </p>
-        <Button type="submit" variant="primary" disabled={busy} className="sm:col-span-2">
-          {busy ? 'Saving…' : type === 'ACQUISITION' ? 'Create auction draft' : 'Create draft'}
-        </Button>
-      </form>
+          <p className="sm:col-span-2 text-xs leading-5 text-muted-foreground">
+            Your campaign is saved as a draft first. Publish from the campaign page after reviewing
+            its details.
+          </p>
+          <Button type="submit" variant="primary" disabled={busy} className="sm:col-span-2">
+            {busy ? 'Saving…' : 'Create draft'}
+          </Button>
+        </form>
+      )}
     </main>
   );
 }

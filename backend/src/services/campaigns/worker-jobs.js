@@ -1,8 +1,10 @@
 // BullMQ scheduled jobs aur reconciliation campaign dates ko recover karte hain.
 // Outbox row PostgreSQL transaction ke baad Redis aur Socket.IO event me forward hoti hai.
 import { createAcquisitionService } from './acquisitions.js';
+import { expireAcquisitionOffers } from './marketplace-offers.js';
 const RECONCILE_JOB = 'reconcile-campaigns';
 const OUTBOX_JOB = 'dispatch-campaign-outbox';
+const OFFER_EXPIRY_JOB = 'expire-acquisition-offers';
 const MINUTE_MS = 60_000;
 
 export async function scheduleCampaignMaintenance(queue) {
@@ -26,6 +28,19 @@ export async function scheduleCampaignMaintenance(queue) {
       name: OUTBOX_JOB,
       opts: {
         attempts: 5,
+        backoff: { type: 'exponential', delay: 2_000 },
+        removeOnComplete: 25,
+        removeOnFail: 100,
+      },
+    },
+  );
+  await queue.upsertJobScheduler(
+    OFFER_EXPIRY_JOB,
+    { every: 15_000 },
+    {
+      name: OFFER_EXPIRY_JOB,
+      opts: {
+        attempts: 3,
         backoff: { type: 'exponential', delay: 2_000 },
         removeOnComplete: 25,
         removeOnFail: 100,
@@ -63,7 +78,12 @@ async function transitionDueCampaigns(database, queue) {
       });
       await tx.outboxEvent.create({
         data: {
-          type: nextStatus === 'CLOSED' ? 'campaign:closed' : 'campaign:updated',
+          type:
+            nextStatus === 'CLOSED'
+              ? 'campaign:closed'
+              : campaign.type === 'ACQUISITION'
+                ? 'campaign:activated'
+                : 'campaign:updated',
           dedupeKey: `lifecycle:${campaign.id}:${updated.version}`,
           aggregateId: campaign.id,
           payload: { campaignId: campaign.id, status: nextStatus, version: updated.version },
@@ -122,6 +142,35 @@ async function transitionDueCampaigns(database, queue) {
       skipDuplicates: true,
     });
   }
+  await enqueueAuctionReminders(database);
+}
+
+async function enqueueAuctionReminders(database, campaignId = null) {
+  const reminders = await database.$queryRaw`
+    SELECT c.id, c.starts_at, recipients.user_id
+    FROM campaigns c
+    CROSS JOIN LATERAL (
+      SELECT c.founder_id AS user_id
+      UNION SELECT r.user_id FROM auction_reminders r WHERE r.campaign_id = c.id
+    ) recipients
+    WHERE c.status = 'SCHEDULED' AND c.selling_mode = 'SCHEDULED_AUCTION'
+      AND (${campaignId}::uuid IS NULL OR c.id = ${campaignId}::uuid)
+      AND c.starts_at > clock_timestamp() AND c.starts_at <= clock_timestamp() + interval '15 minutes'
+      AND NOT EXISTS (
+        SELECT 1 FROM outbox_events o
+        WHERE o.dedupe_key = 'auction-reminder:' || c.id || ':' || recipients.user_id
+      )
+    ORDER BY c.starts_at LIMIT 100
+  `;
+  await database.outboxEvent.createMany({
+    data: reminders.map(({ id, starts_at, user_id }) => ({
+      type: 'auction:starting-soon',
+      aggregateId: id,
+      dedupeKey: `auction-reminder:${id}:${user_id}`,
+      payload: { startsAt: starts_at.toISOString(), notificationUserIds: [user_id] },
+    })),
+    skipDuplicates: true,
+  });
 }
 
 async function processDueJob(database, job) {
@@ -129,7 +178,8 @@ async function processDueJob(database, job) {
   if (!campaignId) return;
   if (job.name === 'close-campaign') {
     const [campaign] =
-      await database.$queryRaw`SELECT type FROM campaigns WHERE id = ${campaignId}::uuid`;
+      await database.$queryRaw`SELECT type, selling_mode FROM campaigns WHERE id = ${campaignId}::uuid`;
+    if (campaign?.selling_mode === 'OPEN_MARKETPLACE') return;
     if (campaign?.type === 'ACQUISITION')
       return createAcquisitionService(database).closeExpired(campaignId);
   }
@@ -155,13 +205,45 @@ async function processDueJob(database, job) {
     });
     await tx.outboxEvent.create({
       data: {
-        type: nextStatus === 'CLOSED' ? 'campaign:closed' : 'campaign:updated',
+        type:
+          nextStatus === 'CLOSED'
+            ? 'campaign:closed'
+            : campaign.type === 'ACQUISITION'
+              ? 'campaign:activated'
+              : 'campaign:updated',
         dedupeKey: `lifecycle:${campaignId}:${updated.version}`,
         aggregateId: campaignId,
         payload: { campaignId, status: nextStatus, version: updated.version },
       },
     });
   });
+}
+
+async function dispatchPrivateEvent(database, redis, event) {
+  const { notificationUserIds, ...payload } = event.payload;
+  for (const userId of new Set(notificationUserIds)) {
+    await database.notification.createMany({
+      data: {
+        userId,
+        campaignId: event.aggregate_id,
+        type: event.type,
+        dedupeKey: `outbox:${event.id}:${userId}`,
+        payload,
+      },
+      skipDuplicates: true,
+    });
+    await redis.publish(
+      'venturebid:campaign-events',
+      JSON.stringify({
+        type: event.type,
+        userId,
+        campaignId: event.aggregate_id,
+        ...payload,
+        private: true,
+      }),
+    );
+  }
+  await database.outboxEvent.update({ where: { id: event.id }, data: { processedAt: new Date() } });
 }
 
 async function claimOutboxEvent(database) {
@@ -182,6 +264,10 @@ async function dispatchOutbox(database, redis, queue) {
     const event = await claimOutboxEvent(database);
     if (!event) break;
     try {
+      if (event.type.startsWith('acquisition-offer:') || event.type === 'auction:starting-soon') {
+        await dispatchPrivateEvent(database, redis, event);
+        continue;
+      }
       const payload = event.payload;
       const campaignId = event.aggregate_id;
       let userId = payload.founderId;
@@ -189,7 +275,14 @@ async function dispatchOutbox(database, redis, queue) {
       let status = payload.status;
       const campaignInfo = await database.campaign.findUnique({
         where: { id: campaignId },
-        select: { founderId: true, startsAt: true, endsAt: true, version: true, status: true },
+        select: {
+          founderId: true,
+          startsAt: true,
+          endsAt: true,
+          version: true,
+          status: true,
+          sellingMode: true,
+        },
       });
       userId ??= campaignInfo?.founderId;
       userId = payload.notificationUserId ?? userId;
@@ -205,8 +298,24 @@ async function dispatchOutbox(database, redis, queue) {
             removeOnComplete: true,
           },
         );
+        if (campaignInfo.sellingMode === 'SCHEDULED_AUCTION') {
+          await queue.add(
+            'auction-starting-soon',
+            { campaignId },
+            {
+              jobId: `auction-starting-soon-${campaignId}`,
+              delay: Math.max(0, campaignInfo.startsAt.getTime() - Date.now() - 15 * MINUTE_MS),
+              attempts: 5,
+              backoff: { type: 'exponential', delay: 2_000 },
+              removeOnComplete: true,
+            },
+          );
+        }
       }
-      if (['campaign:scheduled', 'campaign:activated'].includes(event.type) && campaignInfo) {
+      if (
+        ['campaign:scheduled', 'campaign:activated'].includes(event.type) &&
+        campaignInfo?.endsAt
+      ) {
         await queue.add(
           'close-campaign',
           { campaignId },
@@ -264,14 +373,25 @@ async function dispatchOutbox(database, redis, queue) {
           ...payload,
           campaignId,
           status,
+          sellingMode: campaignInfo?.sellingMode,
           activeProposalCount,
           userId,
           type: publicType,
         }),
       );
+      const subscribers =
+        event.type === 'campaign:activated' && campaignInfo?.sellingMode === 'SCHEDULED_AUCTION'
+          ? await database.auctionReminder.findMany({
+              where: { campaignId },
+              select: { userId: true },
+            })
+          : [];
       const notificationUserIds = [
         ...new Set(
-          payload.notificationUserIds ?? [payload.notificationUserId ?? userId].filter(Boolean),
+          payload.notificationUserIds ??
+            [payload.notificationUserId ?? userId, ...subscribers.map((row) => row.userId)].filter(
+              Boolean,
+            ),
         ),
       ];
       for (const recipientId of notificationUserIds) {
@@ -329,6 +449,9 @@ async function dispatchOutbox(database, redis, queue) {
 export async function runCampaignJob(database, queue, redis, job) {
   if (job.name === RECONCILE_JOB) return transitionDueCampaigns(database, queue);
   if (job.name === OUTBOX_JOB) return dispatchOutbox(database, redis, queue);
+  if (job.name === OFFER_EXPIRY_JOB) return expireAcquisitionOffers(database);
+  if (job.name === 'auction-starting-soon')
+    return enqueueAuctionReminders(database, job.data.campaignId);
   if (job.name === 'activate-campaign' || job.name === 'close-campaign')
     return processDueJob(database, job);
   throw new Error(`Unsupported campaign job: ${job.name}`);

@@ -6,6 +6,9 @@ import Redis from 'ioredis';
 import { loadEnv } from './config/env.js';
 import { createDatabase } from './config/infrastructure.js';
 import { runCampaignJob, scheduleCampaignMaintenance } from './services/campaigns/worker-jobs.js';
+import { createDataRoomJobs, documentQueueName } from './services/data-room/jobs.js';
+import { createGemini } from './services/data-room/gemini.js';
+import { createPrivateDocumentStorage } from './services/data-room/private-documents.js';
 
 const QUEUE_NAME = 'venturebid-maintenance';
 const JOB_NAME = 'purge-expired-sessions';
@@ -14,11 +17,29 @@ const env = loadEnv();
 const database = createDatabase(env.DATABASE_URL);
 const connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const queue = new Queue(QUEUE_NAME, { connection });
+// PDF parsing aur provider retries campaign deadlines ko delay nahi karte.
+const documentQueue = new Queue(documentQueueName, { connection });
+const documents = createDataRoomJobs({
+  database,
+  queue: documentQueue,
+  storage: createPrivateDocumentStorage(env),
+  gemini: createGemini(env),
+  env,
+});
+const documentWorker = new Worker(documentQueueName, (job) => documents.run(job), {
+  connection,
+  concurrency: 1,
+});
+documentWorker.on('error', () => console.error('Document worker unavailable'));
+documentWorker.on('failed', (job) => console.error('Document job failed', { name: job?.name }));
+documentQueue.on('error', () => console.error('Document queue unavailable'));
 const worker = new Worker(
   QUEUE_NAME,
   async (job) => {
     if (job.name === JOB_NAME) {
-      const result = await database.authSession.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+      const result = await database.authSession.deleteMany({
+        where: { expiresAt: { lte: new Date() } },
+      });
       return result.count;
     }
     return runCampaignJob(database, queue, connection, job);
@@ -35,8 +56,8 @@ let closing = false;
 async function close() {
   if (closing) return;
   closing = true;
-  await worker.close();
-  await queue.close();
+  await Promise.all([worker.close(), documentWorker.close()]);
+  await Promise.all([queue.close(), documentQueue.close()]);
   connection.disconnect();
   await database.$disconnect();
 }
@@ -64,6 +85,7 @@ try {
     },
   );
   await scheduleCampaignMaintenance(queue);
+  await documents.schedule();
   console.log('VentureBid maintenance worker started');
 } catch {
   if (!closing) {

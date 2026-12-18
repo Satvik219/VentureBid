@@ -1,5 +1,34 @@
 # API reference
 
+## Flexible acquisitions
+
+- `POST /startups/:startupId/acquisition-campaigns` creates a draft with `sellingMode`, `title`, `description`, and transfer asset `details`. Required asset fields are included assets, seller rights, license terms, source code availability, demo and documentation URLs, business model, market research, transfer conditions, and the seller declaration.
+- `GET /campaigns/:campaignId/selling-mode` returns the current campaign with its audience-scoped configuration. `PATCH` accepts the same body as creation and requires the founder's bearer token and an `Idempotency-Key`. Mode edits are draft-only.
+- `LIVE_NOW` and `SCHEDULED_AUCTION` accept `durationMinutes`, `antiSniping` and auction prices in `details`. Scheduled auctions also require an ISO-8601 `startsAt`. Publish via `POST /campaigns/:campaignId/publish`.
+- `OPEN_MARKETPLACE` accepts optional `expectedPricePaise`, `minimumOfferPaise`, their respective `expectedPricePublic` and `minimumOfferPublic` flags, `offersCloseAt`, `negotiationAllowed` and `marketplaceTerms`. Closing an active marketplace listing without a deal uses `POST /campaigns/:campaignId/no-deal`.
+- `GET` and `PUT /campaigns/:campaignId/auction-reminder` read or subscribe the signed-in user to an upcoming auction reminder.
+- Private offer routes, request formats, attachment access and notifications are documented in [Acquisition offers API](ACQUISITION_OFFERS.md).
+
+## Phase 5 data rooms and documents
+
+All routes are below `/api/v1` and require a bearer session. Founders manage requests and documents for their own listings. The data room and status responses expose metadata only.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/startups/:startupId/data-room` | Returns the caller's visible documents, room role and request status. |
+| POST | `/startups/:startupId/access-requests` | Creates or returns the caller's existing access request. |
+| GET | `/startups/:startupId/access-requests` | Lists access requests for the founder. |
+| PATCH | `/access-requests/:requestId` | Accepts `status` of `APPROVED`, `REJECTED` or `REVOKED`. |
+| POST | `/startups/:startupId/documents` | Accepts PDF multipart fields `file`, `type`, `visibility` and `allowAi`. Private term sheets also require `restrictedUserId`. |
+| GET | `/startups/:startupId/documents` | Lists current authorized document metadata. |
+| GET | `/documents/:documentId/status` | Returns authorized document metadata and indexing status. |
+| GET | `/documents/:documentId/access` | Proxies authorized PDF bytes without exposing a provider URL. |
+| DELETE | `/documents/:documentId` | Invalidates a founder-owned document and queues provider cleanup. |
+| POST | `/startups/:startupId/chat` | Takes `question` and returns an answer, evidence status, citations, limitations and suggestions. |
+| GET | `/startups/:startupId/chat/history` | Returns a bounded history filtered by current source permissions. |
+
+Startup media uses `GET /startups/image-limits`, `POST /startups/:id/images/:kind`, and `DELETE /startups/:id/images/:imageId`. Send one `image` file per POST, and include `?replace=<imageId>` to replace an existing slot. `DELETE /startups/:id` applies to owner drafts with no campaigns or documents. See [media uploads](CLOUDINARY_UPLOADS.md) and [data room security](DATA_ROOM_SECURITY.md).
+
 The API base path is `/api/v1`. Authenticated routes use the existing VentureBid bearer access token. Successful writes return JSON; validation errors use the shared API error structure. Currency inputs and outputs are decimal strings representing integer paise.
 
 ## Password reset

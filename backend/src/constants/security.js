@@ -2,6 +2,7 @@ export const API_PREFIX = '/api/v1';
 export const ACCESS_SECONDS = 10 * 60;
 export const SESSION_SECONDS = 14 * 24 * 60 * 60;
 export const BCRYPT_ROUNDS = 12;
+export const PASSWORD_RESET_OTP_SECONDS = 10 * 60;
 export const REFRESH_COOKIE = 'venturebid_refresh';
 export const CSRF_HEADER = 'X-VentureBid-Request';
 export const CSRF_VALUE = '1';

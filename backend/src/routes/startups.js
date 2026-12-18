@@ -2,7 +2,12 @@
 // listing response me include karne ke liye caller ke flags par depend nahi karte.
 import { Router } from 'express';
 import multer from 'multer';
-import { startupImageBytes } from '../../../shared/startup-options.js';
+import {
+  startupImageBytes,
+  startupImageLimits,
+  startupImageTypes,
+  startupLogoBytes,
+} from '../../../shared/startup-options.js';
 import { validateBody } from '../middleware/validate.js';
 import { AppError } from '../utils/app-error.js';
 import {
@@ -13,11 +18,6 @@ import {
   startupPaginationSchema,
   startupSearchSchema,
 } from '../validators/startups.js';
-
-const receiveImage = multer({
-  storage: multer.memoryStorage(),
-  limits: { files: 1, fields: 0, parts: 2, fileSize: startupImageBytes },
-}).single('image');
 
 function parse(schema, value) {
   const result = schema.safeParse(value);
@@ -30,8 +30,36 @@ function parse(schema, value) {
   );
 }
 
-export function startupRoutes({ discovery, startups, images, protect, imageLimit, mutationLimit }) {
+export function startupRoutes({
+  discovery,
+  startups,
+  images,
+  protect,
+  imageLimit,
+  mutationLimit,
+  media,
+}) {
   const router = Router();
+  const limits = {
+    imageBytes: media?.STARTUP_IMAGE_MAX_BYTES ?? startupImageBytes,
+    logoBytes: Math.min(
+      media?.STARTUP_LOGO_MAX_BYTES ?? startupLogoBytes,
+      media?.STARTUP_IMAGE_MAX_BYTES ?? startupImageBytes,
+    ),
+    screenshots: media?.STARTUP_MAX_SCREENSHOTS ?? startupImageLimits.SCREENSHOT,
+  };
+  // FormData boundary browser set karta hai; route per-slot memory limit lagata hai.
+  const receiveImage = (fileSize) =>
+    multer({
+      storage: multer.memoryStorage(),
+      limits: { files: 1, fields: 0, parts: 2, fileSize },
+      fileFilter: (_req, file, callback) =>
+        startupImageTypes.includes(file.mimetype)
+          ? callback(null, true)
+          : callback(new AppError(415, 'INVALID_IMAGE', 'Upload a valid JPEG, PNG or WebP image.')),
+    }).single('image');
+  const receiveLogo = receiveImage(limits.logoBytes);
+  const receiveOther = receiveImage(limits.imageBytes);
 
   router.param('id', (_req, _res, next, id) => {
     if (!startupIdSchema.safeParse(id).success) {
@@ -46,6 +74,7 @@ export function startupRoutes({ discovery, startups, images, protect, imageLimit
   router.get('/mine', protect, async (req, res) => {
     res.json(await startups.listOwned(req.userId, parse(startupPaginationSchema, req.query)));
   });
+  router.get('/image-limits', (_req, res) => res.json(limits));
   router.get('/:id/preview', protect, async (req, res) => {
     res.json({ startup: await startups.getOwned(req.params.id, req.userId) });
   });
@@ -73,12 +102,23 @@ export function startupRoutes({ discovery, startups, images, protect, imageLimit
     '/:id/images/:kind',
     protect,
     imageLimit,
+    async (req, _res, next) => {
+      await images.authorizeUpload(req.params.id, req.userId);
+      next();
+    },
     (req, res, next) => {
       req.imageKind = parse(imageKindSchema, req.params.kind.toUpperCase());
-      receiveImage(req, res, (error) => {
+      const logo = req.imageKind === 'LOGO';
+      const receive = logo ? receiveLogo : receiveOther;
+      receive(req, res, (error) => {
         if (!error) return next();
         if (error.code === 'LIMIT_FILE_SIZE') {
-          return next(new AppError(413, 'IMAGE_TOO_LARGE', 'Use an image no larger than 5 MB.'));
+          const size = Number(
+            ((logo ? limits.logoBytes : limits.imageBytes) / 1024 ** 2).toFixed(2),
+          );
+          return next(
+            new AppError(413, 'IMAGE_TOO_LARGE', `Use an image no larger than ${size} MB.`),
+          );
         }
         if (error instanceof multer.MulterError) {
           return next(new AppError(400, 'INVALID_UPLOAD', 'Upload one file in the image field.'));
@@ -88,7 +128,14 @@ export function startupRoutes({ discovery, startups, images, protect, imageLimit
     },
     async (req, res) => {
       res.json({
-        startup: await images.upload(req.params.id, req.userId, req.imageKind, req.file?.buffer),
+        startup: await images.upload(
+          req.params.id,
+          req.userId,
+          req.imageKind,
+          req.file?.buffer,
+          req.file?.mimetype,
+          req.query.replace ? parse(startupIdSchema, req.query.replace) : undefined,
+        ),
       });
     },
   );
@@ -100,6 +147,10 @@ export function startupRoutes({ discovery, startups, images, protect, imageLimit
         parse(startupIdSchema, req.params.imageId),
       ),
     });
+  });
+  router.delete('/:id', protect, mutationLimit, async (req, res) => {
+    await images.removeDraft(req.params.id, req.userId);
+    res.sendStatus(204);
   });
   return router;
 }

@@ -34,7 +34,8 @@ async function nextRegistrationOrder(tx) {
 async function lockAuction(tx, campaignId) {
   const [campaign] =
     await tx.$queryRaw`SELECT * FROM campaigns WHERE id = ${campaignId}::uuid FOR UPDATE`;
-  if (!campaign || campaign.type !== 'ACQUISITION') throw notFound();
+  if (!campaign || campaign.type !== 'ACQUISITION' || campaign.selling_mode === 'OPEN_MARKETPLACE')
+    throw notFound();
   const [details] =
     await tx.$queryRaw`SELECT * FROM acquisition_campaign_details WHERE campaign_id = ${campaignId}::uuid FOR UPDATE`;
   if (!details) throw notFound();
@@ -474,7 +475,13 @@ export function createAcquisitionService(database) {
     const [campaign] =
       await database.$queryRaw`SELECT * FROM campaigns WHERE id = ${campaignId}::uuid`;
     const details = await database.acquisitionCampaignDetails.findUnique({ where: { campaignId } });
-    if (!campaign || campaign.type !== 'ACQUISITION' || !details) throw notFound();
+    if (
+      !campaign ||
+      campaign.type !== 'ACQUISITION' ||
+      campaign.selling_mode === 'OPEN_MARKETPLACE' ||
+      !details
+    )
+      throw notFound();
     return { campaign, details };
   }
 

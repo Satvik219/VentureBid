@@ -20,7 +20,11 @@ export function createStartupDiscovery(database, storage, includeDemos) {
         ...(q ? [Prisma.sql`search_document @@ ${term}`] : []),
         ...(industry ? [Prisma.sql`industry = ${industry}`] : []),
         ...(stage ? [Prisma.sql`stage = ${stage}::"StartupStage"`] : []),
-        ...(campaign ? [Prisma.sql`EXISTS (SELECT 1 FROM campaigns c WHERE c.startup_id = startups.id AND c.type = ${campaign}::"CampaignType" AND c.status IN ('SCHEDULED', 'ACTIVE') AND c.visibility = 'PUBLIC')`] : []),
+        ...(campaign
+          ? [
+              Prisma.sql`EXISTS (SELECT 1 FROM campaigns c WHERE c.startup_id = startups.id AND c.type = ${campaign}::"CampaignType" AND (c.status IN ('SCHEDULED', 'ACTIVE') OR (startups.is_demo AND c.status = 'CLOSED')) AND c.visibility = 'PUBLIC')`,
+            ]
+          : []),
         ...(recent ? [Prisma.sql`published_at >= CURRENT_TIMESTAMP - INTERVAL '30 days'`] : []),
       ];
       const where = Prisma.join(filters, ' AND ');

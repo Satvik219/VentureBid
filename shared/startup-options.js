@@ -14,6 +14,10 @@ export const startupIndustries = {
   CLIMATE: 'Climate and energy',
   COMMERCE: 'Commerce',
   DEVELOPER_TOOLS: 'Developer tools',
+  AGRICULTURE: 'Agriculture technology',
+  CYBERSECURITY: 'Cybersecurity',
+  CONSTRUCTION: 'Construction technology',
+  EVENTS: 'Event technology',
   OTHER: 'Other',
 };
 
@@ -26,5 +30,7 @@ export const campaignTypes = {
 export const startupVisibility = { PRIVATE: 'Private', PUBLIC: 'Public' };
 export const startupStatuses = { DRAFT: 'Draft', PUBLISHED: 'Published', ARCHIVED: 'Archived' };
 
-export const startupImageLimits = { LOGO: 1, COVER: 1, SCREENSHOT: 5 };
+export const startupImageLimits = { LOGO: 1, COVER: 1, SCREENSHOT: 6 };
 export const startupImageBytes = 5 * 1024 * 1024;
+export const startupLogoBytes = 3 * 1024 * 1024;
+export const startupImageTypes = ['image/jpeg', 'image/png', 'image/webp'];

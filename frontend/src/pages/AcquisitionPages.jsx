@@ -1,11 +1,11 @@
 // Auction UI sirf server-confirmed campaign aur bid responses dikhati hai.
 // Public view me bidder alias, reserve status aur committed amount milta hai; proxy cap private rehta hai.
 import { useEffect, useState } from 'react';
-import { Gavel, ArrowRight, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { Gavel, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { ErrorState, EmptyState, LoadingSkeleton } from '@/components/MarketStates';
+import { ErrorState, LoadingSkeleton } from '@/components/MarketStates';
 import { useAuth } from '@/hooks/use-auth';
 import { useResource } from '@/hooks/use-resource';
 import { getIdempotencyKey, clearIdempotencyKey, requestFingerprint } from '@/lib/idempotency';
@@ -21,66 +21,6 @@ const formatPaise = (amount) => {
 async function operationKey(scope, payload) {
   const fingerprint = await requestFingerprint(payload);
   return { fingerprint, key: getIdempotencyKey(scope, fingerprint) };
-}
-
-export function AcquisitionDirectoryPage() {
-  const { data, error, loading, retry } = useResource('/campaigns?type=ACQUISITION');
-  return (
-    <main className="site-container py-9 sm:py-12">
-      <span className="section-kicker">VentureBid marketplace</span>
-      <h1 className="mt-2 text-3xl font-semibold">Acquisition Arena</h1>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-        Explore existing software and startup assets offered by their sellers. Auctions are
-        simulations; no money, code, or ownership transfers through VentureBid.
-      </p>
-      <div className="mt-7">
-        {loading ? (
-          <LoadingSkeleton />
-        ) : error ? (
-          <ErrorState message={errorMessage(error, 'Try again shortly.')} retry={retry} />
-        ) : data?.campaigns.length ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {data.campaigns.map((campaign) => (
-              <article
-                key={campaign.id}
-                className="startup-card rounded-2xl border border-border bg-white p-5"
-              >
-                <span className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-800">
-                  {campaign.status.toLowerCase()}
-                </span>
-                <h2 className="mt-3 text-lg font-semibold">{campaign.title}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{campaign.startup?.name}</p>
-                <p className="mt-3 line-clamp-3 text-sm leading-6 text-charcoal">
-                  {campaign.description}
-                </p>
-                <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 text-sm">
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Current bid</dt>
-                    <dd className="mt-1 font-semibold">
-                      {formatPaise(campaign.acquisitionDetails?.currentBidPaise)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Bids</dt>
-                    <dd className="mt-1 font-semibold">{campaign.activeProposalCount}</dd>
-                  </div>
-                </dl>
-                <Button asChild variant="primary" className="mt-4 w-full">
-                  <Link to={`/campaigns/${campaign.id}`}>
-                    View auction <ArrowRight size={15} />
-                  </Link>
-                </Button>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <EmptyState title="No acquisition auctions yet">
-            Published software and transferable assets will appear here.
-          </EmptyState>
-        )}
-      </div>
-    </main>
-  );
 }
 
 export function AcquisitionAuctionPanel({ campaign, serverTime, version }) {
@@ -474,13 +414,6 @@ export function AcquisitionAuctionPanel({ campaign, serverTime, version }) {
           </p>
         </section>
       )}
-
-      <section className="card">
-        <h2 className="text-lg font-semibold">Supporting documents</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Private data-room documents and Ask This Startup are planned for Phase 5.
-        </p>
-      </section>
     </div>
   );
 }

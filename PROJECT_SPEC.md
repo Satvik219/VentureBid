@@ -13,7 +13,7 @@ Students, developers, entrepreneurs, and founders can showcase startups and proj
 - One React/Vite JavaScript frontend with Tailwind CSS, JavaScript-configured shadcn/ui, React Router DOM, Axios, React Context, React Hook Form, Lucide, Sonner, and Recharts where it adds value.
 - One JavaScript ESM Express modular monolith with Prisma/PostgreSQL, Redis, BullMQ, Socket.IO, Zod, bcrypt, JWT, Google Identity Services and Cloudinary. The BullMQ worker runs from the backend codebase as one separate process. PostgreSQL is authoritative. Redis supports request limiting, caching, and background work.
 - Common campaign infrastructure will support FUNDING, PARTNERSHIP, and ACQUISITION. The LLM has no authority over bidding, campaign selection, ownership, or critical database mutations.
-- Future RAG uses LangChain.js, Gemini and Gemini Embeddings, maintained PDF extraction via PDF.js or compatible library, RecursiveCharacterTextSplitter, pgvector, PostgreSQL full-text search, hybrid retrieval and Reciprocal Rank Fusion.
+- Phase 5 uses Gemini through its REST API, PDF.js, a page-aware text splitter, pgvector, PostgreSQL full-text search, and Reciprocal Rank Fusion. The server owns retrieval, authorization and response validation.
 - Vitest, Supertest, React Testing Library, Playwright and k6 cover the appropriate layers. Docker and Compose support repeatable local verification. Target Vercel, Railway or Render, Supabase PostgreSQL, and managed Redis.
 - Source code uses JavaScript and JSX only. The project excludes TypeScript, Next.js, Python, MongoDB, Kafka, Kubernetes, custom ML models, deep learning, and unnecessary microservices.
 
@@ -59,4 +59,17 @@ After verifying each phase, commit and push the latest shareable files to [Satvi
 - Founders can create a transferable software asset auction from an eligible published startup, make the required seller ownership declaration, publish or schedule the campaign, and edit or cancel only while eligible.
 - Authenticated manual bids and private proxy limits use PostgreSQL row locks, DB time, durable idempotency, bounded transaction retries, paise integers, reserve protection, deterministic tie-breaking, anti-sniping, campaign versioning, notification/outbox writes, and post-commit broadcasts.
 - BullMQ closes acquisition campaigns idempotently, selects a reserve-qualified prospective buyer or records `NO_DEAL`, and reconciles missed deadlines. See [Acquisition Engine](docs/ACQUISITION_ENGINE.md) and [API reference](docs/API.md).
-- Do not start Phase 5 until the user provides its prompt. Supporting documents and Ask This Startup remain Phase 5 work.
+- Supporting documents and Ask This Startup use the Phase 5 data room below.
+
+## Phase 5 implementation
+
+- Startup media uses validated JPEG, PNG or WebP, authenticated Cloudinary delivery and a database-backed logo, cover and six screenshot slots. Selection previews, upload progress, retry, replacement and removal use the existing startup editor and endpoints.
+- The repeatable development seed identifies the old demos by their verified synthetic owner and known IDs. It provides eight labeled startups with original product artwork, closed example campaigns and optional fictional diligence PDFs.
+- Data rooms require authenticated requests. Founders control participant approval, document visibility and separate Gemini consent. Term sheets require a single approved recipient. Postgres constraints, row-level security and server authorization protect document metadata, chunks and chat history. Private PDF bytes flow through an authorized server endpoint.
+- BullMQ ingestion extracts page text, chunks it without crossing pages and verifies Gemini embedding dimensions before writing to pgvector. Ask This Startup uses authorized semantic and keyword rankings, reciprocal rank fusion, structured output and authoritative page citations. Answers remain founder-reported evidence summaries and carry limitations when sources do not establish a claim.
+## Phase 6 implementation
+
+- Acquisition founders can publish immediately, schedule an auction or open a private offer listing. The existing auction engine serves both auction modes. Open Marketplace has no auction countdown, public bids or auction closure job.
+- Private negotiations use append-only revisions, idempotency keys and optimistic revision checks. PostgreSQL locks and uniqueness constraints keep offer acceptance and campaign closure consistent.
+- BullMQ handles scheduled activation, reminders and offer expiry. Private notifications use authenticated user rooms. Proposal PDFs use private Cloudinary delivery and are outside data room retrieval.
+- Phase 7 requires a separate user request. See [selling modes](docs/FLEXIBLE_SELLING_MODES.md) and [verification](PROGRESS.md).

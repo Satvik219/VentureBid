@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { AuthPage } from '@/pages/AuthPage';
 import { DashboardPage } from '@/pages/DashboardPage';
+import { AcquisitionOfferDashboard } from '@/pages/AcquisitionMarketplace';
 import { ExplorePage } from '@/pages/ExplorePage';
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
 import { HowItWorksPage } from '@/pages/HowItWorksPage';
@@ -21,7 +22,6 @@ import {
   CampaignDirectoryPage,
   CreateCampaignPage,
 } from '@/pages/CampaignPages';
-import { AcquisitionDirectoryPage } from '@/pages/AcquisitionPages';
 
 function GuestRoute({ signUp = false }) {
   const { status } = useAuth();
@@ -67,7 +67,7 @@ export function SessionRoutes() {
         <Route path="/how-it-works" element={<HowItWorksPage />} />
         <Route path="/funding" element={<CampaignDirectoryPage type="FUNDING" />} />
         <Route path="/partnerships" element={<CampaignDirectoryPage type="PARTNERSHIP" />} />
-        <Route path="/acquisitions" element={<AcquisitionDirectoryPage />} />
+        <Route path="/acquisitions" element={<CampaignDirectoryPage type="ACQUISITION" />} />
         <Route path="/campaigns/:campaignId" element={<CampaignDetailPage />} />
         <Route
           path="/startups/:startupId/campaigns/new"
@@ -110,6 +110,14 @@ export function SessionRoutes() {
           element={
             <ProtectedRoute>
               <DashboardPage key="list" list />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/acquisition-offers"
+          element={
+            <ProtectedRoute>
+              <AcquisitionOfferDashboard />
             </ProtectedRoute>
           }
         />

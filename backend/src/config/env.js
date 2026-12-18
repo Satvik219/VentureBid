@@ -2,6 +2,11 @@
 // validate karta hai. Galat config par process traffic accept karne se pehle rukta hai.
 import 'dotenv/config';
 import { z } from 'zod';
+import {
+  startupImageBytes,
+  startupImageLimits,
+  startupLogoBytes,
+} from '../../../shared/startup-options.js';
 
 const optionalText = z.preprocess((value) => value || undefined, z.string().min(1).optional());
 const serviceUrl = (protocols) =>
@@ -29,7 +34,10 @@ const schema = z
     ),
     SMTP_SECURE: z.preprocess(
       (value) => (value === '' || value == null ? undefined : value),
-      z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+      z
+        .enum(['true', 'false'])
+        .transform((value) => value === 'true')
+        .optional(),
     ),
     SMTP_USER: optionalText,
     SMTP_PASSWORD: optionalText,
@@ -40,6 +48,40 @@ const schema = z
     CLOUDINARY_CLOUD_NAME: optionalText,
     CLOUDINARY_API_KEY: optionalText,
     CLOUDINARY_API_SECRET: optionalText,
+    STARTUP_IMAGE_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(startupImageBytes)
+      .default(startupImageBytes),
+    STARTUP_LOGO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(startupLogoBytes)
+      .default(startupLogoBytes),
+    STARTUP_MAX_SCREENSHOTS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(startupImageLimits.SCREENSHOT)
+      .default(startupImageLimits.SCREENSHOT),
+    DOCUMENT_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(20 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
+    DOCUMENT_MAX_PAGES: z.coerce.number().int().min(1).max(150).default(60),
+    DOCUMENT_MAX_COUNT: z.coerce.number().int().min(1).max(100).default(20),
+    GEMINI_API_KEY: optionalText,
+    GEMINI_CHAT_MODEL: optionalText,
+    GEMINI_CHAT_FALLBACK_MODEL: optionalText,
+    GEMINI_EMBEDDING_MODEL: optionalText,
+    EMBEDDING_DIMENSION: z.coerce.number().int().min(1).max(3072).default(768),
+    RAG_CHUNK_SIZE: z.coerce.number().int().min(250).max(2000).default(1000),
+    RAG_CHUNK_OVERLAP: z.coerce.number().int().min(0).max(500).default(200),
+    RAG_RRF_CONSTANT: z.coerce.number().int().min(1).max(200).default(60),
   })
   .superRefine((env, context) => {
     const invalid = (path, message) => context.addIssue({ code: 'custom', path: [path], message });
@@ -78,6 +120,9 @@ const schema = z
     ];
     if (cloudinaryFields.some(Boolean) && !cloudinaryFields.every(Boolean)) {
       invalid('CLOUDINARY_CLOUD_NAME', 'Set all Cloudinary credentials together');
+    }
+    if (env.RAG_CHUNK_OVERLAP >= env.RAG_CHUNK_SIZE / 2) {
+      invalid('RAG_CHUNK_OVERLAP', 'Use overlap smaller than half the chunk size');
     }
   });
 

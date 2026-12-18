@@ -2,6 +2,16 @@
 // commit hone ke baad worker Redis pub/sub se yahan event bhejta hai.
 import { Server } from 'socket.io';
 
+const offerAliases = {
+  'acquisition-offer:submitted': 'acquisition:offer-received',
+  'acquisition-offer:countered': 'acquisition:counteroffer-received',
+  'acquisition-offer:revised': 'acquisition:offer-updated',
+  'acquisition-offer:withdrawn': 'acquisition:offer-updated',
+  'acquisition-offer:accepted': 'acquisition:offer-accepted',
+  'acquisition-offer:rejected': 'acquisition:offer-rejected',
+  'acquisition-offer:expired': 'acquisition:offer-expired',
+};
+
 export function createCampaignSocketServer(httpServer, { sessions, database, origins, redis }) {
   const io = new Server(httpServer, {
     cors: { origin: origins, credentials: true, methods: ['GET', 'POST'] },
@@ -55,6 +65,26 @@ export function createCampaignSocketServer(httpServer, { sessions, database, ori
     if (channel !== 'venturebid:campaign-events') return;
     try {
       const event = JSON.parse(raw);
+      if (
+        event.private ||
+        event.type === 'notification:new' ||
+        event.type.startsWith('acquisition-offer:')
+      ) {
+        if (event.userId) {
+          const room = io.to(`user:${event.userId}`);
+          const payload = {
+            campaignId: event.campaignId,
+            offerId: event.offerId,
+            revision: event.revision,
+            actorType: event.actorType,
+            startsAt: event.startsAt,
+            version: event.version,
+          };
+          room.emit(event.type, payload);
+          if (offerAliases[event.type]) room.emit(offerAliases[event.type], payload);
+        }
+        return;
+      }
       const safeEvent = {
         campaignId: event.campaignId,
         version: event.version,
@@ -69,6 +99,17 @@ export function createCampaignSocketServer(httpServer, { sessions, database, ori
       };
       io.to(`campaign:${event.campaignId}`).emit(event.type, safeEvent);
       if (event.userId) io.to(`user:${event.userId}`).emit(event.type, safeEvent);
+      const alias =
+        event.sellingMode === 'OPEN_MARKETPLACE'
+          ? event.type === 'campaign:closed'
+            ? 'acquisition:listing-closed'
+            : null
+          : event.sellingMode &&
+            {
+              'campaign:scheduled': 'auction:scheduled',
+              'campaign:activated': 'auction:activated',
+            }[event.type];
+      if (alias) io.to(`campaign:${event.campaignId}`).emit(alias, safeEvent);
     } catch {
       console.error('Campaign realtime event could not be decoded');
     }

@@ -1,8 +1,12 @@
-import { ArrowUpRight, FileLock2, MessageSquareText } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { StartupLogo } from '@/components/StartupCard';
 import { Button } from '@/components/ui/button';
-import { startupIndustries, startupStages } from '../../../shared/startup-options.js';
+import {
+  campaignTypes,
+  startupIndustries,
+  startupStages,
+} from '../../../shared/startup-options.js';
 
 const fields = [
   ['problem', 'Problem'],
@@ -149,39 +153,45 @@ export function StartupContent({ startup }) {
               </>
             )}
           </section>
-          <section className="card">
-            <h2 className="text-lg font-semibold">Campaigns</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Campaign tools are planned for later phases.
-            </p>
-            <Link to="/how-it-works#funding" className="text-link mt-3 inline-block text-sm">
-              How campaigns will work
-            </Link>
-          </section>
-          <section className="card">
-            <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <FileLock2 size={18} className="text-primary" aria-hidden="true" />
-              Data Room
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Private document sharing will require founder-granted access.
-            </p>
-          </section>
-          <section className="card">
-            <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <MessageSquareText size={18} className="text-primary" aria-hidden="true" />
-              Ask This Startup
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Document-grounded questions will be available once data rooms launch.
-            </p>
-            <Link
-              to="/how-it-works#ask-this-startup"
-              className="text-link mt-3 inline-block text-sm"
-            >
-              About document access
-            </Link>
-          </section>
+          {startup.campaign && (
+            <section className="card">
+              <h2 className="text-lg font-semibold">Campaigns</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                {startup.isDemo && 'Demo · '}
+                {campaignTypes[startup.campaign.type]}
+              </p>
+              {startup.campaign.type === 'ACQUISITION' && (
+                <p
+                  className={`text-sm font-semibold ${['CLOSED', 'SELECTED', 'NO_DEAL'].includes(startup.campaign.status) ? 'text-red-700' : 'text-deep'}`}
+                >
+                  {['CLOSED', 'SELECTED', 'NO_DEAL'].includes(startup.campaign.status)
+                    ? 'Closed'
+                    : startup.campaign.status === 'SCHEDULED'
+                      ? 'Upcoming auction'
+                      : startup.campaign.sellingMode === 'OPEN_MARKETPLACE'
+                        ? startup.campaign.offersCloseAt &&
+                          new Date(startup.campaign.offersCloseAt) <= new Date()
+                          ? 'Offer submissions closed'
+                          : 'Open to offers'
+                        : 'Live now'}
+                </p>
+              )}
+              {startup.campaign.amountPaise && (
+                <p className="text-sm font-semibold">
+                  {startup.campaign.type === 'FUNDING' ? 'Target ' : 'Starting price '}
+                  {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(
+                    Number(startup.campaign.amountPaise) / 100,
+                  )}
+                </p>
+              )}
+              <Link
+                to={'/campaigns/' + startup.campaign.id}
+                className="text-link mt-3 inline-block text-sm"
+              >
+                View campaign
+              </Link>
+            </section>
+          )}
         </aside>
       </div>
     </article>

@@ -20,7 +20,8 @@ Verification date: 18 December 2026.
 | Registration and duplicate email rejection      | PASS       | Supertest with PostgreSQL verified normalization, a stored bcrypt hash, private response fields, and a 409 on duplicate email.                                                                                                            |
 | Password login and incorrect password rejection | PASS       | Supertest verified successful login, the current-user endpoint, and 401 on incorrect credentials.                                                                                                                                         |
 | Password reset implementation                   | NOT TESTED | Added email OTP issue/verify routes, Redis TTL and attempt cap, password confirmation, password hash update, and session revocation. No reset-flow test was run for this update.                                                                   |
-| Live password reset email                        | BLOCKED    | SMTP settings are not present in the local backend environment. Configure the `SMTP_*` values from `backend/.env.example` to send real email.                                                                                                     |
+| Gmail SMTP authentication                        | PASS       | SMTP settings are stored in ignored `backend/.env`; Nodemailer verified the Gmail SMTP connection. No email was sent during this check.                                                                                                               |
+| End-to-end password reset email                  | NOT TESTED | No OTP email has been sent end to end. Submit the forgot-password form to exercise delivery and reset with the configured SMTP account.                                                                                                                 |
 | JWT verification and expiry                     | PASS       | Vitest exercised good signatures, wrong signatures and audiences, separate token types, and expired access and refresh tokens.                                                                                                            |
 | Refresh token rotation and replay               | PASS       | Supertest verified replacement, hashed storage, one success under concurrent refresh, and replay revocation.                                                                                                                              |
 | Logout and session revocation                   | PASS       | Supertest verified cookie clearing and revocation of the current access and refresh tokens while a separate session remained valid.                                                                                                       |
@@ -154,3 +155,65 @@ Funding and partnership selections remain non-binding; no contracts, payments, o
 ### Limits and pending work
 
 The live Google sign-in cannot be exercised without browser interaction and confirmation of the authorized JavaScript origin in Google Cloud Console. Supporting documents/data room and Ask This Startup remain Phase 5. No payment, escrow, code transfer, or legal ownership transfer occurs. Test sources and local environment files remain excluded from Git.
+
+## Phase 5 — Startup media, demonstrations, data rooms and RAG
+
+Verification date: 18 December 2026.
+
+### Completed
+
+- Added startup image preview, drop selection, upload progress, six screenshot slots and replacement support. The API decodes images with Sharp, persists the Cloudinary public ID and secure URL, and signs delivery after checking listing access. Startup image credentials were valid. The originally reported failure did not reproduce on every file, so the refactor was verified with the actual browser and Cloudinary rather than attributed to credentials.
+- Removed only the three identified legacy demo listings. Seeded eight fictional startups, eight closed example campaigns, 32 Cloudinary image assets and eight authenticated synthetic PDF briefs. Reruns created zero duplicates. Existing accounts were preserved.
+- Added data room permissions, founder approval and revocation, stand-alone term-sheet recipient restrictions, authenticated PDF access, and deletion with worker reconciliation. Prisma applied the two additive migrations to development and isolated test databases.
+- Added page-aware PDF.js ingestion, consent gating, background processing, pgvector and keyword rankings, reciprocal rank fusion, validated Gemini answers and authorized page-level citations. The local `gemini-3.8-flash` configuration timed out during generation probes. The local chat model was changed to the verified `gemini-3.5-flash-lite`. Live `gemini-embedding-001` requests returned the configured 768 dimensions.
+
+### Verification
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Backend and frontend unit tests | PASS | 16 backend and 3 frontend tests passed. Includes blank and image-only PDFs, chunk boundaries, invalid evidence, provider error mapping and numerical evidence checks. |
+| Postgres and Redis integration, including Phases 1–4 | PASS | 25 tests in six suites. Includes current Google account-linking behavior under a mock, campaign deadlines, bids, access approval and rejection, revocation, cross-startup isolation, scoped term sheets, processing retries and deletion. |
+| Production build and Chromium regression | PASS | Vite build succeeded and all four account and marketplace browser regression tests passed. The existing JavaScript asset-size advisory remains. |
+| Live Cloudinary image workflow | PASS | Chromium uploaded and displayed JPEG, PNG and WebP, used multiple screenshot slots, preserved media after reload, replaced and removed provider assets, rejected invalid bytes and denied a different owner. |
+| Demo seed and live artifact delivery | PASS | Eight distinct logos, eight distinct covers, 16 product visuals, eight campaigns and eight ready PDFs. The repeat seed added no listings or PDFs. |
+| Live private PDFs and data room browser | PASS | Uploaded a synthetic PDF through the running API, produced two page vectors, fetched the authorized bytes, denied unsigned Cloudinary and anonymous API requests, deleted the document and verified worker cleanup. Chromium opened the authorized source for a live Gemini answer. |
+| Live RAG evaluation | PASS | Four answerable cases retrieved their expected page in the top three and returned four valid, supported citations. The unsupported case returned insufficient evidence with no citations. Across those cases retrieval including embedding took 1.49–1.86 s and end-to-end answers took 5.39–7.68 s. One evaluation run received a transient provider 503 on its final case. That case passed in a separate live run. |
+| Live interactive Google sign-in | BLOCKED | Google previously rejected the localhost origin for the configured client. The Phase 5 change did not alter Google OAuth configuration. |
+| Hosted deployment | NOT TESTED | Verification used the local app, configured remote development services and an isolated local regression database. |
+
+### Decisions and operational limits
+
+- [Upload architecture](docs/CLOUDINARY_UPLOADS.md), [demo data](docs/DEMO_DATA.md), [data-room security](docs/DATA_ROOM_SECURITY.md) and the [RAG pipeline](docs/RAG_PIPELINE.md) describe provider behavior, permissions, reindexing and known limitations. Scanned PDFs are flagged for OCR. Automatic OCR is outside this phase.
+- The managed Redis instance reports `volatile-lru`. BullMQ recommends `noeviction` for durable queue operation. The provider setting was left unchanged. Reconciliation requeues pending document work after transient failures.
+- Test fixtures and the five-case live evaluation script are kept in the ignored local test directories. The benchmark is a small synthetic smoke evaluation, so its results do not establish general answer quality.
+
+## Phase 6 · Flexible acquisition selling and negotiations
+
+Verification date: 18 December 2026.
+
+- Added Live Now, Scheduled Auction and Open Marketplace to the shared acquisition campaign. Existing auctions keep their stored deadlines. New immediate auctions start at publication, and scheduled auctions activate through BullMQ or reconciliation.
+- Added private buyer offers, a founder comparison panel, a buyer dashboard, counteroffers, optional proposal PDFs, append-only history, deadlines and transaction-safe acceptance. The marketplace submission deadline allows existing negotiations to finish. Accepted terms record non-binding intent.
+- Added persistent notifications, authenticated private offer events, reminders and an offer-expiry worker. Watchlist reminders can be added if a watchlist becomes available. [Architecture](docs/ARCHITECTURE.md) · [Selling modes](docs/FLEXIBLE_SELLING_MODES.md) · [Offers API](docs/ACQUISITION_OFFERS.md)
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Live Now and selling-mode configuration | PASS | Verified draft isolation, database-time publication, configured duration, durable draft updates, and published mode locking. |
+| Scheduled auctions and reminders | PASS | Verified early bid rejection, duplicate activation, missed-job reconciliation, activation versus cancellation and deduplicated reminder events. |
+| Open Marketplace | PASS | Verified deadline-free listings, optional submission cutoff, private prices, buyer eligibility, offer history and absence of auction-close jobs. |
+| Offers, counters and final states | PASS | Verified revisions, counteroffers in both directions, acceptance by either recipient, rejection, withdrawal, expiry and closure. |
+| PostgreSQL concurrency | PASS | 10, 50 and 100 simultaneous unique buyers submitted successfully. Concurrent replay, counter, accept, withdraw and listing-close races preserved a single coherent result. |
+| Access control, private notifications and PDFs | PASS | Verified private HTTP routes, Redis and Socket.IO user isolation, persistent notification deduplication, real authenticated Cloudinary file upload/download, and cleanup of the synthetic proposal. |
+| Phase 1–5 automated regressions | PASS | 41 integration and 23 unit tests passed, including authentication and mocked Google identity linking, startup flows, Cloudinary image validation, funding and partnerships, auction and proxy bidding, anti-sniping, and data room retrieval and citation validation. |
+| Frontend workflow and production build | PASS | Five Chromium tests passed. The new test switched selling modes, published an Open Marketplace listing, confirmed a private minimum stayed hidden, and accepted a counteroffer in a mobile viewport. The Vite production build succeeded. |
+| Migration on the configured development database | PASS | A rollback-only run verified the backfill with four legacy acquisition campaigns before the corrected Prisma migration was applied. The initial attempt rolled back because PostgreSQL required deferred trigger checks to finish before the next table alteration. |
+| Running app and worker with Docker off | PASS | Temporary listings verified real BullMQ activation, early bid rejection, bidding after activation, buyer activation notification, marketplace acceptance, and persistent notifications for both parties. The test records were removed. TrailLedger and ShelfSignal remained active through 18 December 2028. |
+| Live Gemini document regression | FAIL | A direct structured generation request returned HTTP 200. The app answered one QueueLess question with a validated source citation in 5.39 seconds, then returned `503 GEMINI_UNAVAILABLE` on the next case. The five-case live run did not complete. Automated document tests passed. |
+| Interactive Google OAuth | NOT TESTED | The automated account-linking test uses a mock. |
+| Hosted deployment | NOT TESTED | Browser verification targets the local app and isolated test database. |
+
+### Document AI follow-up
+
+- Added bounded retries for generation timeouts and transient HTTP failures. The development API uses Gemini 3.6 Flash as the final fallback for Gemini 3.5 Flash-Lite. Both models use the same access and citation checks.
+- Added keyword retrieval when query embeddings are unavailable and page-linked source excerpts when generation remains unavailable or the answer fails validation. The outage integration test verifies public and restricted excerpts and confirms that revoking access removes restricted excerpts from chat history.
+- PASS for request availability and citation verification. All five live demo questions returned responses without an HTTP error, and every returned citation matched its original document. Three cases met the original answer benchmark. The funding-target and unsupported-question cases still missed that benchmark's outcome checks.
+- PASS for 25 unit tests, two PostgreSQL data-room integration tests, lint, and the production frontend build. Docker was stopped after integration testing.

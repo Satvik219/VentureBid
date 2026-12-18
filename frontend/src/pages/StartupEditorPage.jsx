@@ -57,6 +57,8 @@ function StartupForm({ initial }) {
   const [mediaBusy, setMediaBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const [preview, setPreview] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const {
     register,
     getValues,
@@ -97,6 +99,18 @@ function StartupForm({ initial }) {
   }
 
   const published = startup?.status === 'PUBLISHED';
+  async function deleteDraft() {
+    setDeleting(true);
+    try {
+      await request('/startups/' + startup.id, { method: 'DELETE' });
+      navigate('/dashboard', { replace: true });
+    } catch (error) {
+      setFailure(error.response?.data?.error?.message ?? 'The draft could not be deleted.');
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
   return (
     <>
       <form
@@ -132,7 +146,7 @@ function StartupForm({ initial }) {
           </Button>
           <Button
             type="submit"
-            variant={published ? 'default' : 'outline'}
+            variant={published ? 'solid' : 'outline'}
             disabled={isSubmitting || mediaBusy}
           >
             <Save size={16} aria-hidden="true" />
@@ -140,6 +154,7 @@ function StartupForm({ initial }) {
           </Button>
           {!published && (
             <Button
+              variant="solid"
               disabled={isSubmitting || mediaBusy}
               onClick={handleSubmit((values) => save(values, true))}
             >
@@ -147,11 +162,31 @@ function StartupForm({ initial }) {
               Publish
             </Button>
           )}
+          {startup?.status === 'DRAFT' && (
+            <Button
+              variant="outline"
+              disabled={isSubmitting || mediaBusy}
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete draft
+            </Button>
+          )}
         </div>
       </form>
       {preview && (
         <ConfirmationDialog title="Listing preview" wide onClose={() => setPreview(null)}>
           <StartupContent startup={preview} />
+        </ConfirmationDialog>
+      )}
+      {confirmDelete && (
+        <ConfirmationDialog
+          title="Delete startup draft"
+          confirmLabel="Delete draft"
+          pending={deleting}
+          onClose={() => setConfirmDelete(false)}
+          confirm={deleteDraft}
+        >
+          <p className="text-sm">This removes the draft and its uploaded images.</p>
         </ConfirmationDialog>
       )}
     </>

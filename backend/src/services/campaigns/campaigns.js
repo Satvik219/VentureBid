@@ -1,6 +1,8 @@
 // Campaign lifecycle PostgreSQL me authoritative rehta hai. Mutations short
 // transactions me campaign row lock leti hain; transient failure par poora kaam rollback hota hai.
 import { AppError } from '../../utils/app-error.js';
+import { runIdempotent } from './idempotency.js';
+import { rejectRemainingOffers } from './marketplace-offers.js';
 
 const campaignInclude = {
   fundingDetails: true,
@@ -13,6 +15,7 @@ const campaignInclude = {
       tagline: true,
       industry: true,
       stage: true,
+      isDemo: true,
       images: {
         orderBy: [{ kind: 'asc' }, { position: 'asc' }],
         select: { id: true, kind: true, position: true, publicId: true },
@@ -22,10 +25,69 @@ const campaignInclude = {
 };
 const ownerError = () => new AppError(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found.');
 const jsonPaise = (value) => (value == null ? null : value.toString());
+const privateOfferMode = 'OPEN_MARKETPLACE';
+const auctionEnd = (start, minutes) => new Date(start.getTime() + minutes * 60_000);
+
+function modeConfiguration(input, now) {
+  const open = input.sellingMode === privateOfferMode;
+  const startsAt = input.startsAt ?? now;
+  if ((input.startsAt && startsAt <= now) || (input.offersCloseAt && input.offersCloseAt <= now))
+    throw new AppError(400, 'INVALID_CAMPAIGN_WINDOW', 'Choose a date and time in the future.');
+  const { ownershipDeclarationAccepted: _declaration, ...details } = input.details;
+  const startingPricePaise = open ? null : BigInt(details.startingPricePaise);
+  return {
+    fields: {
+      title: input.title,
+      description: input.description,
+      sellingMode: input.sellingMode,
+      startsAt,
+      endsAt: open ? null : auctionEnd(startsAt, input.durationMinutes),
+      auctionDurationMinutes: open ? null : input.durationMinutes,
+      offersCloseAt: input.offersCloseAt ?? null,
+      expectedPricePaise: input.expectedPricePaise ? BigInt(input.expectedPricePaise) : null,
+      minimumOfferPaise: input.minimumOfferPaise ? BigInt(input.minimumOfferPaise) : null,
+      expectedPricePublic: input.expectedPricePublic ?? false,
+      minimumOfferPublic: input.minimumOfferPublic ?? false,
+      negotiationAllowed: input.negotiationAllowed ?? true,
+      marketplaceTerms: input.marketplaceTerms ?? '',
+      offerVisibility: 'PRIVATE',
+    },
+    details: {
+      ...details,
+      startingPricePaise,
+      reservePricePaise: open ? null : BigInt(details.reservePricePaise),
+      reservePricePublic: details.reservePricePublic ?? false,
+      currentBidPaise: startingPricePaise,
+      minimumBidIncrementPaise: open ? null : BigInt(details.minimumBidIncrementPaise),
+      maxExtensions: input.antiSniping ? 10 : 0,
+      sellerDeclarationAcceptedAt: now,
+    },
+  };
+}
+
 const campaignView = (campaign, userId, storage) => {
-  const { acquisitionDetails, ...safeCampaign } = campaign;
+  const {
+    acquisitionDetails,
+    expectedPricePaise,
+    minimumOfferPaise,
+    acceptedOfferId,
+    ...safeCampaign
+  } = campaign;
+  const isFounder = userId === campaign.founderId;
+  const marketplace = campaign.sellingMode === privateOfferMode;
+  const acquisition = campaign.type === 'ACQUISITION';
   return {
     ...safeCampaign,
+    ...(acquisition && {
+      listingStatus: campaign.status,
+      auctionStatus: marketplace ? null : campaign.status,
+      scheduledStartAt: campaign.sellingMode === 'SCHEDULED_AUCTION' ? campaign.startsAt : null,
+    }),
+    expectedPricePaise:
+      isFounder || campaign.expectedPricePublic ? jsonPaise(expectedPricePaise) : null,
+    minimumOfferPaise:
+      isFounder || campaign.minimumOfferPublic ? jsonPaise(minimumOfferPaise) : null,
+    ...(isFounder && { acceptedOfferId }),
     startup: safeCampaign.startup && {
       ...safeCampaign.startup,
       images: (safeCampaign.startup.images ?? []).map(({ publicId, ...image }) => ({
@@ -69,7 +131,7 @@ const campaignView = (campaign, userId, storage) => {
   };
 };
 
-export function createCampaignService(database, storage) {
+export function createCampaignService(database, storage, includeDemos = true) {
   async function lockCampaign(tx, campaignId) {
     const [row] = await tx.$queryRaw`
       SELECT id FROM campaigns WHERE id = ${campaignId}::uuid FOR UPDATE
@@ -92,6 +154,7 @@ export function createCampaignService(database, storage) {
   return {
     async list({ type, status, startupId, page, limit }, userId) {
       const where = {
+        ...(!includeDemos && { startup: { isDemo: false } }),
         ...(type && { type }),
         ...(startupId && { startupId }),
         ...(status && { status }),
@@ -123,7 +186,9 @@ export function createCampaignService(database, storage) {
                 ? await database.partnershipProposal.count({
                     where: { campaignId: campaign.id, status: { in: ['ACTIVE', 'SELECTED'] } },
                   })
-                : await database.acquisitionBid.count({ where: { campaignId: campaign.id } });
+                : campaign.sellingMode === privateOfferMode
+                  ? 0
+                  : await database.acquisitionBid.count({ where: { campaignId: campaign.id } });
           return { ...campaignView(campaign, userId, storage), activeProposalCount };
         }),
       );
@@ -137,6 +202,7 @@ export function createCampaignService(database, storage) {
       });
       if (
         !campaign ||
+        (!includeDemos && campaign.startup.isDemo) ||
         ((campaign.visibility !== 'PUBLIC' || campaign.status === 'DRAFT') &&
           campaign.founderId !== userId)
       )
@@ -149,7 +215,9 @@ export function createCampaignService(database, storage) {
           ? await database.fundingProposal.count({ where: proposalWhere })
           : campaign.type === 'PARTNERSHIP'
             ? await database.partnershipProposal.count({ where: proposalWhere })
-            : await database.acquisitionBid.count({ where: { campaignId } });
+            : campaign.sellingMode === privateOfferMode
+              ? 0
+              : await database.acquisitionBid.count({ where: { campaignId } });
       const result = campaignView(campaign, userId, storage);
       result.activeProposalCount = count;
       result.isFounder = isFounder;
@@ -179,13 +247,27 @@ export function createCampaignService(database, storage) {
               'ASSET_NOT_TRANSFERABLE',
               'Only an existing product or software asset can be listed for acquisition.',
             );
-          if (input.endsAt <= input.startsAt)
+          if (!input.sellingMode && input.endsAt <= input.startsAt)
             throw new AppError(
               400,
               'INVALID_CAMPAIGN_WINDOW',
               'End time must be after the start time.',
             );
           const [clock] = await tx.$queryRaw`SELECT clock_timestamp() AS now`;
+          if (input.sellingMode) {
+            const config = modeConfiguration(input, clock.now);
+            const draft = await tx.campaign.create({
+              data: {
+                startupId,
+                founderId,
+                type: 'ACQUISITION',
+                ...config.fields,
+                acquisitionDetails: { create: config.details },
+              },
+              include: campaignInclude,
+            });
+            return campaignView(draft, founderId, storage);
+          }
           const details = input.details;
           const { ownershipDeclarationAccepted: _accepted, ...acquisitionInput } = details;
           const campaign = await tx.campaign.create({
@@ -250,9 +332,52 @@ export function createCampaignService(database, storage) {
       }
     },
 
+    async editMode(campaignId, userId, key, input) {
+      return database.$transaction(async (tx) => {
+        const campaign = await ownedCampaign(tx, campaignId, userId);
+        if (campaign.type !== 'ACQUISITION') throw ownerError();
+        return runIdempotent(
+          tx,
+          {
+            userId,
+            campaignId,
+            key,
+            scope: 'acquisition-mode',
+            payload: { campaignId, input: JSON.parse(JSON.stringify(input)) },
+          },
+          async () => {
+            if (campaign.status !== 'DRAFT')
+              throw new AppError(
+                409,
+                'SELLING_MODE_LOCKED',
+                'Selling mode can only change on a draft.',
+              );
+            const [clock] = await tx.$queryRaw`SELECT clock_timestamp() AS now`;
+            const config = modeConfiguration(input, clock.now);
+            const draft = await tx.campaign.update({
+              where: { id: campaignId },
+              data: {
+                ...config.fields,
+                version: { increment: 1 },
+                acquisitionDetails: { update: config.details },
+              },
+              include: campaignInclude,
+            });
+            return { campaign: campaignView(draft, userId, storage) };
+          },
+        );
+      });
+    },
+
     async edit(campaignId, userId, input) {
       return database.$transaction(async (tx) => {
         const campaign = await ownedCampaign(tx, campaignId, userId);
+        if (campaign.auctionDurationMinutes || campaign.sellingMode === privateOfferMode)
+          throw new AppError(
+            409,
+            'USE_SELLING_MODE_EDITOR',
+            'Use the acquisition selling-mode editor.',
+          );
         if (
           campaign.type === 'ACQUISITION'
             ? campaign.status !== 'DRAFT'
@@ -347,16 +472,32 @@ export function createCampaignService(database, storage) {
               'Only a draft campaign can be published.',
             );
           const [clock] = await tx.$queryRaw`SELECT clock_timestamp() AS now`;
-          if (campaign.endsAt <= clock.now)
+          const open = campaign.sellingMode === privateOfferMode;
+          const immediate = campaign.sellingMode === 'LIVE_NOW' && campaign.auctionDurationMinutes;
+          const window =
+            immediate || open
+              ? {
+                  startsAt: clock.now,
+                  endsAt: open ? null : auctionEnd(clock.now, campaign.auctionDurationMinutes),
+                }
+              : {};
+          if (
+            (!immediate && !open && campaign.endsAt <= clock.now) ||
+            (open && campaign.offersCloseAt && campaign.offersCloseAt <= clock.now) ||
+            (campaign.sellingMode === 'SCHEDULED_AUCTION' &&
+              campaign.auctionDurationMinutes &&
+              campaign.startsAt <= clock.now)
+          )
             throw new AppError(
               409,
               'CAMPAIGN_DEADLINE_PASSED',
-              'Choose an end time in the future.',
+              'Choose a future auction window or offer deadline.',
             );
-          const status = campaign.startsAt > clock.now ? 'SCHEDULED' : 'ACTIVE';
+          const status =
+            !immediate && !open && campaign.startsAt > clock.now ? 'SCHEDULED' : 'ACTIVE';
           const updated = await tx.campaign.update({
             where: { id: campaignId },
-            data: { status, visibility: 'PUBLIC', version: { increment: 1 } },
+            data: { ...window, status, visibility: 'PUBLIC', version: { increment: 1 } },
             include: campaignInclude,
           });
           await tx.outboxEvent.create({
@@ -422,23 +563,27 @@ export function createCampaignService(database, storage) {
     async noDeal(campaignId, userId) {
       return database.$transaction(async (tx) => {
         const campaign = await ownedCampaign(tx, campaignId, userId);
-        if (campaign.type === 'ACQUISITION')
+        const open = campaign.sellingMode === privateOfferMode;
+        if (campaign.type === 'ACQUISITION' && !open)
           throw new AppError(
             409,
             'AUCTION_RESULT_AUTOMATIC',
             'Acquisition auctions are closed automatically after their deadline.',
           );
-        if (campaign.status !== 'CLOSED')
+        if (campaign.status !== (open ? 'ACTIVE' : 'CLOSED'))
           throw new AppError(
             409,
             'INVALID_CAMPAIGN_TRANSITION',
-            'Only a closed campaign can be marked as no deal.',
+            open
+              ? 'Only an active marketplace listing can be closed.'
+              : 'Only a closed campaign can be marked as no deal.',
           );
         const updated = await tx.campaign.update({
           where: { id: campaignId },
           data: { status: 'NO_DEAL', version: { increment: 1 } },
           include: campaignInclude,
         });
+        if (open) await rejectRemainingOffers(tx, campaign, userId);
         await tx.outboxEvent.create({
           data: {
             type: 'campaign:closed',

@@ -2,10 +2,9 @@
 // Successful reset password update aur sab sessions revoke karne ko ek DB transaction me karta hai.
 import { createHash, createHmac, randomInt } from 'node:crypto';
 import bcrypt from 'bcrypt';
-import { BCRYPT_ROUNDS } from '../../constants/security.js';
+import { BCRYPT_ROUNDS, PASSWORD_RESET_OTP_SECONDS } from '../../constants/security.js';
 import { AppError } from '../../utils/app-error.js';
 
-const OTP_TTL_SECONDS = 10 * 60;
 const REQUEST_COOLDOWN_SECONDS = 60;
 const MAX_OTP_ATTEMPTS = 5;
 
@@ -37,14 +36,14 @@ const unavailable = () =>
 const invalidOtp = () =>
   new AppError(400, 'INVALID_RESET_CODE', 'The code is invalid or expired. Request a new one.');
 
-export function createPasswordResetService(database, redis, mailer, secret) {
+export function createPasswordResetService(database, redis, emailService, secret) {
   const emailDigest = (email) => createHash('sha256').update(email).digest('hex');
   const otpDigest = (email, otp) =>
     createHmac('sha256', secret).update(`venturebid:password-reset:v1:${email}:${otp}`).digest('hex');
   const otpKey = (email) => `venturebid:password-reset:otp:${emailDigest(email)}`;
 
   async function request(email) {
-    if (!mailer.configured) throw unavailable();
+    if (!emailService.configured) throw unavailable();
 
     const digest = emailDigest(email);
     try {
@@ -69,14 +68,14 @@ export function createPasswordResetService(database, redis, mailer, secret) {
         otpKey(email),
         `${otpDigest(email, otp)}:0`,
         'EX',
-        OTP_TTL_SECONDS,
+        PASSWORD_RESET_OTP_SECONDS,
       );
     } catch {
       throw unavailable();
     }
 
     try {
-      await mailer.sendOtp(email, otp);
+      await emailService.sendPasswordResetOtp(email, otp);
     } catch {
       await redis.del(otpKey(email)).catch(() => {});
       // Email, OTP, provider response aur SMTP credentials log nahi karte.

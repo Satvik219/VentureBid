@@ -7,15 +7,26 @@ import { createServer } from 'node:http';
 import { createSessionService } from './services/auth/sessions.js';
 import { createTokenService } from './services/auth/tokens.js';
 import { createCampaignSocketServer } from './services/campaigns/realtime.js';
+import { Queue } from 'bullmq';
+import { enqueueDocument, documentQueueName } from './services/data-room/jobs.js';
 
 const env = loadEnv();
 const database = createDatabase(env.DATABASE_URL);
 const redis = createApiRedis(env.REDIS_URL);
-const app = createApp({ env, database, redis });
+const queue = new Queue(documentQueueName, { connection: redis });
+queue.on('error', () => console.error('Document queue unavailable'));
+const app = createApp({
+  env,
+  database,
+  redis,
+  enqueueDocuments: (name, id) => enqueueDocument(queue, name, id),
+});
 const server = createServer(app);
 const realtime = createCampaignSocketServer(server, {
-  sessions: createSessionService(database, createTokenService(env)), database,
-  origins: env.CLIENT_ORIGINS, redis,
+  sessions: createSessionService(database, createTokenService(env)),
+  database,
+  origins: env.CLIENT_ORIGINS,
+  redis,
 });
 await realtime.ready;
 server.listen(env.PORT, env.HOST, () => {
@@ -29,12 +40,13 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     void (async () => {
       try {
         await realtime.close();
+        await queue.close();
         redis.disconnect();
         await database.$disconnect();
       } catch {
         process.exitCode = 1;
       } finally {
-      clearTimeout(deadline);
+        clearTimeout(deadline);
       }
     })();
   });

@@ -197,14 +197,14 @@ export function LandingPage() {
           <FileText size={23} className="text-primary" aria-hidden="true" />
           <h2 className="mt-3 text-xl font-semibold">Ask This Startup</h2>
           <p className="mt-2 text-sm leading-6 text-charcoal">
-            A planned tool for asking questions about documents a founder has shared with you, such
-            as a pitch deck or product brief.
+            Ask questions about documents a founder has shared with you and follow citations back
+            to the relevant PDF pages.
           </p>
           <Link
             to="/how-it-works#ask-this-startup"
             className="text-link mt-4 inline-flex items-center gap-1.5 text-sm"
           >
-            See how document access will work <ArrowUpRight size={15} aria-hidden="true" />
+            See how document access works <ArrowUpRight size={15} aria-hidden="true" />
           </Link>
         </div>
       </section>
