@@ -8,13 +8,18 @@ const variants = cva(
     variants: {
       variant: {
         default:
-          'border border-[#e3daf8] bg-[#f0ebfb] text-[#4b347c] hover:border-[#d3c5f1] hover:bg-[#e9e1f8]',
-        primary: 'border border-[#6d28d9] bg-[#6d28d9] text-white hover:border-[#5b21b6] hover:bg-[#5b21b6]',
+          'border-0 bg-[linear-gradient(110deg,#6d28d9,#a21caf_55%,#ec4899)] text-white shadow-sm shadow-violet-900/15 hover:shadow-md',
+        primary:
+          'border-0 bg-[linear-gradient(110deg,#6d28d9,#a21caf_55%,#ec4899)] text-white shadow-sm shadow-violet-900/15 hover:shadow-md',
         search: 'border border-[#5b21b6] bg-[#5b21b6] text-white hover:border-[#4c1d95] hover:bg-[#4c1d95]',
-        outline: 'border border-border bg-card text-foreground hover:bg-muted',
-        lavender: 'border border-muted bg-muted text-deep hover:border-primary',
-        black: 'border border-charcoal bg-charcoal text-white hover:bg-foreground',
-        secondary: 'border border-white/25 bg-white text-deep hover:bg-violet-50',
+        outline:
+          'border-0 bg-[linear-gradient(110deg,#6d28d9,#a21caf_55%,#ec4899)] text-white shadow-sm shadow-violet-900/15 hover:shadow-md',
+        lavender:
+          'border-0 bg-[linear-gradient(110deg,#6d28d9,#a21caf_55%,#ec4899)] text-white shadow-sm shadow-violet-900/15 hover:shadow-md',
+        black:
+          'border-0 bg-[linear-gradient(110deg,#6d28d9,#a21caf_55%,#ec4899)] text-white shadow-sm shadow-violet-900/15 hover:shadow-md',
+        secondary:
+          'border-0 bg-[linear-gradient(110deg,#6d28d9,#a21caf_55%,#ec4899)] text-white shadow-sm shadow-violet-900/15 hover:shadow-md',
       },
     },
     defaultVariants: { variant: 'default' },
