@@ -12,7 +12,7 @@ export function CampaignCard({ category }) {
       <p className="mt-2 text-sm leading-6 text-charcoal">{category.summary}</p>
       <Link
         className="text-link mt-auto inline-flex items-center gap-1 pt-4 text-sm"
-        to={`/how-it-works#${category.id}`}
+        to={category.id === 'funding' ? '/funding' : category.id === 'partnerships' ? '/partnerships' : '/how-it-works#acquisitions'}
       >
         How {category.label} works <ArrowUpRight size={14} aria-hidden="true" />
       </Link>

@@ -13,8 +13,6 @@ export function createStartupDiscovery(database, storage, includeDemos) {
 
   return {
     async list({ q, industry, stage, campaign, sort, recent, page, limit }) {
-      // Campaign records abhi hain hi nahi, isliye filter kisi listing ko campaign assume nahi karta.
-      if (campaign) return { startups: [], page, limit, total: 0 };
       const term = Prisma.sql`websearch_to_tsquery('simple', ${q})`;
       const filters = [
         Prisma.sql`status = 'PUBLISHED' AND visibility = 'PUBLIC'`,
@@ -22,6 +20,7 @@ export function createStartupDiscovery(database, storage, includeDemos) {
         ...(q ? [Prisma.sql`search_document @@ ${term}`] : []),
         ...(industry ? [Prisma.sql`industry = ${industry}`] : []),
         ...(stage ? [Prisma.sql`stage = ${stage}::"StartupStage"`] : []),
+        ...(campaign ? [Prisma.sql`EXISTS (SELECT 1 FROM campaigns c WHERE c.startup_id = startups.id AND c.type = ${campaign}::"CampaignType" AND c.status IN ('SCHEDULED', 'ACTIVE') AND c.visibility = 'PUBLIC')`] : []),
         ...(recent ? [Prisma.sql`published_at >= CURRENT_TIMESTAMP - INTERVAL '30 days'`] : []),
       ];
       const where = Prisma.join(filters, ' AND ');

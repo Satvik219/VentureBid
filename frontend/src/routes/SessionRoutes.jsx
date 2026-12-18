@@ -15,6 +15,7 @@ import { LandingPage } from '@/pages/LandingPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { StartupDetailsPage } from '@/pages/StartupDetailsPage';
 import { StartupEditorPage } from '@/pages/StartupEditorPage';
+import { CampaignDetailPage, CampaignDirectoryPage, CreateCampaignPage } from '@/pages/CampaignPages';
 
 function GuestRoute({ signUp = false }) {
   const { status } = useAuth();
@@ -58,6 +59,10 @@ export function SessionRoutes() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/explore" element={<ExplorePage />} />
         <Route path="/how-it-works" element={<HowItWorksPage />} />
+        <Route path="/funding" element={<CampaignDirectoryPage type="FUNDING" />} />
+        <Route path="/partnerships" element={<CampaignDirectoryPage type="PARTNERSHIP" />} />
+        <Route path="/campaigns/:campaignId" element={<CampaignDetailPage />} />
+        <Route path="/startups/:startupId/campaigns/new" element={<ProtectedRoute><CreateCampaignPage /></ProtectedRoute>} />
         <Route path="/login" element={<GuestRoute />} />
         <Route path="/register" element={<GuestRoute signUp />} />
         <Route

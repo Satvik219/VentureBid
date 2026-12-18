@@ -10,8 +10,8 @@ import { Brand } from '@/layouts/Brand';
 
 const links = [
   ['Explore Startups', '/explore'],
-  ['Funding', '/how-it-works#funding'],
-  ['Partnerships', '/how-it-works#partnerships'],
+  ['Funding', '/funding'],
+  ['Partnerships', '/partnerships'],
   ['Acquisitions', '/how-it-works#acquisitions'],
   ['How It Works', '/how-it-works'],
 ];

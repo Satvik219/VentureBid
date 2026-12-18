@@ -7,7 +7,7 @@ import helmet from 'helmet';
 import { API_PREFIX, CSRF_HEADER } from './constants/security.js';
 import { createAuthController } from './controllers/auth.js';
 import { createUserController } from './controllers/users.js';
-import { authenticate } from './middleware/authenticate.js';
+import { authenticate, authenticateOptional } from './middleware/authenticate.js';
 import { browserSecurity } from './middleware/browser-security.js';
 import { handleError, notFound } from './middleware/errors.js';
 import { createRateLimiter } from './middleware/rate-limit.js';
@@ -15,6 +15,7 @@ import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { userRoutes } from './routes/users.js';
 import { startupRoutes } from './routes/startups.js';
+import { campaignRoutes } from './routes/campaigns.js';
 import { createAccountService } from './services/auth/accounts.js';
 import { createGoogleVerifier } from './services/auth/google.js';
 import { createSessionService } from './services/auth/sessions.js';
@@ -24,6 +25,8 @@ import { createProfileService } from './services/profile/profiles.js';
 import { createStartupDiscovery } from './services/startups/startup-discovery.js';
 import { createStartupImages } from './services/startups/startup-images.js';
 import { createStartupService } from './services/startups/startups.js';
+import { createCampaignService } from './services/campaigns/campaigns.js';
+import { createProposalService } from './services/campaigns/proposals.js';
 
 const MINUTE_MS = 60_000;
 
@@ -58,7 +61,7 @@ export function createApp({
       origin: browser.corsOrigin,
       credentials: true,
       methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-      allowedHeaders: ['Authorization', 'Content-Type', CSRF_HEADER],
+      allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key', CSRF_HEADER],
     }),
   );
   app.use(
@@ -105,6 +108,16 @@ export function createApp({
       protect,
       imageLimit: limiter('startup-images', 15, 30),
       mutationLimit: limiter('startup-mutations', 15, 90),
+    }),
+  );
+  app.use(
+    API_PREFIX,
+    campaignRoutes({
+      campaigns: createCampaignService(database),
+      proposals: createProposalService(database),
+      protect,
+      optionalProtect: authenticateOptional(sessions),
+      mutationLimit: limiter('campaign-mutations', 15, 90),
     }),
   );
   app.use(notFound, handleError);

@@ -9,23 +9,28 @@ datasource db {
 }
 
 model User {
-  id             String        @id @default(uuid()) @db.Uuid
-  email          String        @unique
-  passwordHash   String?       @map("password_hash")
-  googleSubject  String?       @unique @map("google_subject")
-  name           String
-  avatarUrl      String?       @map("avatar_url")
-  avatarPublicId String?       @map("avatar_public_id")
-  headline       String?
-  bio            String?
-  skills         String[]      @default([])
-  experience     String?
-  interests      String[]      @default([])
-  portfolioLinks String[]      @default([]) @map("portfolio_links")
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
-  sessions       AuthSession[]
-  startups       Startup[]
+  id                   String                @id @default(uuid()) @db.Uuid
+  email                String                @unique
+  passwordHash         String?               @map("password_hash")
+  googleSubject        String?               @unique @map("google_subject")
+  name                 String
+  avatarUrl            String?               @map("avatar_url")
+  avatarPublicId       String?               @map("avatar_public_id")
+  headline             String?
+  bio                  String?
+  skills               String[]              @default([])
+  experience           String?
+  interests            String[]              @default([])
+  portfolioLinks       String[]              @default([]) @map("portfolio_links")
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sessions             AuthSession[]
+  startups             Startup[]
+  campaigns            Campaign[]            @relation("CampaignFounder")
+  fundingProposals     FundingProposal[]
+  partnershipProposals PartnershipProposal[]
+  idempotencyRecords   IdempotencyRecord[]
+  notifications        Notification[]
 
   @@map("users")
 }
@@ -112,10 +117,218 @@ model Startup {
   updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
   searchDocument  Unsupported("tsvector")? @default(dbgenerated()) @map("search_document")
   images          StartupImage[]
+  campaigns       Campaign[]
 
   @@index([ownerId, updatedAt(sort: Desc)])
   @@index([status, visibility, publishedAt(sort: Desc)])
   @@map("startups")
+}
+
+// Campaign base shared karta hai. Type-specific terms alag detail rows me hain,
+// aur lifecycle transitions service plus SQL checks se guarded hain.
+enum CampaignType {
+  FUNDING
+  PARTNERSHIP
+  ACQUISITION
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  CLOSED
+  SELECTED
+  CANCELLED
+  NO_DEAL
+}
+
+enum CampaignVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum ProposalStatus {
+  ACTIVE
+  SELECTED
+  WITHDRAWN
+}
+
+model Campaign {
+  id                   String                      @id @default(uuid()) @db.Uuid
+  startupId            String                      @map("startup_id") @db.Uuid
+  founderId            String                      @map("founder_id") @db.Uuid
+  type                 CampaignType
+  title                String                      @db.VarChar(140)
+  description          String                      @db.VarChar(5000)
+  startsAt             DateTime                    @map("starts_at") @db.Timestamptz(3)
+  endsAt               DateTime                    @map("ends_at") @db.Timestamptz(3)
+  status               CampaignStatus              @default(DRAFT)
+  visibility           CampaignVisibility          @default(PRIVATE)
+  offerVisibility      String                      @default("PRIVATE") @map("offer_visibility") @db.VarChar(20)
+  version              Int                         @default(1)
+  selectedProposalId   String?                     @map("selected_proposal_id") @db.Uuid
+  createdAt            DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  startup              Startup                     @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  founder              User                        @relation("CampaignFounder", fields: [founderId], references: [id], onDelete: Cascade)
+  fundingDetails       FundingCampaignDetails?
+  partnershipDetails   PartnershipCampaignDetails?
+  fundingProposals     FundingProposal[]
+  partnershipProposals PartnershipProposal[]
+  idempotencyRecords   IdempotencyRecord[]
+  notifications        Notification[]
+  outboxEvents         OutboxEvent[]
+
+  @@unique([id, type])
+  @@index([startupId, status])
+  @@index([status, startsAt, endsAt])
+  @@map("campaigns")
+}
+
+model FundingCampaignDetails {
+  campaignId           String   @id @map("campaign_id") @db.Uuid
+  targetPaise          BigInt   @map("target_paise")
+  minimumPaise         BigInt   @map("minimum_paise")
+  maxEquityBps         Int      @map("max_equity_bps")
+  purpose              String   @db.VarChar(2000)
+  investorRequirements String   @default("") @map("investor_requirements") @db.VarChar(2000)
+  campaign             Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@map("funding_campaign_details")
+}
+
+model PartnershipCampaignDetails {
+  campaignId               String   @id @map("campaign_id") @db.Uuid
+  requiredSkills           String[] @default([]) @map("required_skills")
+  desiredExperience        String   @default("") @map("desired_experience") @db.VarChar(2000)
+  responsibilities         String   @db.VarChar(3000)
+  weeklyHours              Int?     @map("weekly_hours")
+  capitalContributionPaise BigInt?  @map("capital_contribution_paise")
+  minOwnershipBps          Int?     @map("min_ownership_bps")
+  maxOwnershipBps          Int?     @map("max_ownership_bps")
+  locationPreference       String   @default("REMOTE") @map("location_preference") @db.VarChar(160)
+  campaign                 Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@map("partnership_campaign_details")
+}
+
+model FundingProposal {
+  id                  String             @id @default(uuid()) @db.Uuid
+  campaignId          String             @map("campaign_id") @db.Uuid
+  investorId          String             @map("investor_id") @db.Uuid
+  investmentPaise     BigInt             @map("investment_paise")
+  equityBps           Int                @map("equity_bps")
+  mentorship          String             @default("") @db.VarChar(2000)
+  industryConnections String             @default("") @map("industry_connections") @db.VarChar(2000)
+  marketingSupport    String             @default("") @map("marketing_support") @db.VarChar(2000)
+  operationalSupport  String             @default("") @map("operational_support") @db.VarChar(2000)
+  conditions          String             @default("") @db.VarChar(3000)
+  termSheetKey        String?            @map("term_sheet_key") @db.VarChar(500)
+  status              ProposalStatus     @default(ACTIVE)
+  revision            Int                @default(1)
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  campaign            Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  investor            User               @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  revisions           ProposalRevision[]
+
+  @@unique([campaignId, investorId])
+  @@index([campaignId, status])
+  @@map("funding_proposals")
+}
+
+model PartnershipProposal {
+  id                       String             @id @default(uuid()) @db.Uuid
+  campaignId               String             @map("campaign_id") @db.Uuid
+  candidateId              String             @map("candidate_id") @db.Uuid
+  skills                   String[]           @default([])
+  experience               String             @default("") @db.VarChar(2000)
+  responsibilities         String             @db.VarChar(3000)
+  weeklyHours              Int                @map("weekly_hours")
+  capitalContributionPaise BigInt?            @map("capital_contribution_paise")
+  requestedOwnershipBps    Int                @map("requested_ownership_bps")
+  motivation               String             @db.VarChar(2000)
+  portfolioLinks           String[]           @default([]) @map("portfolio_links")
+  supportingDocumentKey    String?            @map("supporting_document_key") @db.VarChar(500)
+  status                   ProposalStatus     @default(ACTIVE)
+  revision                 Int                @default(1)
+  createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  campaign                 Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  candidate                User               @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  revisions                ProposalRevision[]
+
+  @@unique([campaignId, candidateId])
+  @@index([campaignId, status])
+  @@map("partnership_proposals")
+}
+
+model ProposalRevision {
+  id                    String               @id @default(uuid()) @db.Uuid
+  fundingProposalId     String?              @map("funding_proposal_id") @db.Uuid
+  partnershipProposalId String?              @map("partnership_proposal_id") @db.Uuid
+  revision              Int
+  previousTerms         Json?                @map("previous_terms") @db.JsonB
+  updatedTerms          Json                 @map("updated_terms") @db.JsonB
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  fundingProposal       FundingProposal?     @relation(fields: [fundingProposalId], references: [id], onDelete: Cascade)
+  partnershipProposal   PartnershipProposal? @relation(fields: [partnershipProposalId], references: [id], onDelete: Cascade)
+
+  @@unique([fundingProposalId, revision])
+  @@unique([partnershipProposalId, revision])
+  @@map("proposal_revisions")
+}
+
+model IdempotencyRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  scope          String   @db.VarChar(100)
+  campaignId     String   @map("campaign_id") @db.Uuid
+  key            String   @db.VarChar(128)
+  fingerprint    String   @db.Char(64)
+  status         String   @default("PROCESSING") @db.VarChar(20)
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body") @db.JsonB
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign       Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, scope, key])
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}
+
+model Notification {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  campaignId String?   @map("campaign_id") @db.Uuid
+  type       String    @db.VarChar(60)
+  dedupeKey  String?   @unique @map("dedupe_key") @db.VarChar(200)
+  payload    Json      @db.JsonB
+  readAt     DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  type        String    @db.VarChar(100)
+  dedupeKey   String?   @unique @map("dedupe_key") @db.VarChar(200)
+  aggregateId String    @map("aggregate_id") @db.Uuid
+  payload     Json      @db.JsonB
+  attempts    Int       @default(0)
+  availableAt DateTime  @default(now()) @map("available_at") @db.Timestamptz(3)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  campaign    Campaign  @relation(fields: [aggregateId], references: [id], onDelete: Cascade)
+
+  @@index([processedAt, availableAt])
+  @@map("outbox_events")
 }
 
 model StartupImage {

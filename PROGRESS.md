@@ -94,3 +94,30 @@ The final integration run passed 12 tests across both phases. The final Chromium
 - Campaigns, funding and partnership proposals, acquisitions and bids, selected deals, watchlists, notifications, data rooms, and Ask This Startup remain pending. Their pages explain the planned behavior. Public campaign filtering returns no results until actual campaign records exist.
 - Three local demo listings were used during inspection. They are labeled in development. A production-mode Docker check confirmed those fixtures were excluded from discovery. Test and seed sources remain local.
 - No unresolved defects were observed in the verified flows. Live provider checks remain blocked. See [the startup marketplace guide](docs/STARTUP_MARKETPLACE.md) for implementation details.
+
+## Phase 3 — Funding and partnership campaigns
+
+### Completed
+
+- PostgreSQL campaign, subtype terms, proposal, immutable revision, idempotency, notification, and outbox records with foreign keys, indexes, lifecycle triggers, and concurrency constraints.
+- Founder campaign create/edit/publish/schedule/cancel/no-deal flows and investor/partner proposal submit/revise/history/selection flows. Proposal retries are idempotent. A campaign closes before a founder can select one proposal.
+- Public Funding and Partnerships directories, campaign details, create and proposal forms, founder comparison and selection controls, and Socket.IO live updates.
+- BullMQ campaign date reconciliation, close/activate jobs, transactional outbox dispatch, Redis pub/sub, and authenticated Socket.IO room access.
+- Campaign discovery filters in startup search and updated navigation and product copy. See [Campaign Engine](docs/CAMPAIGN_ENGINE.md).
+
+### Verification
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Prisma schema and migrations | PASS | Schema validation/generation passed; campaign migrations were applied to local development and integration databases. |
+| Backend and frontend unit tests | PASS | Backend 11/11; frontend 3/3. |
+| Campaign lifecycle and concurrency | PASS | Dedicated integration case checked permissions, validation, duplicate and conflicting idempotency keys, revisions, term freeze, closure, and concurrent single-proposal selection. |
+| Socket authentication and committed outbox event | PASS | Dedicated integration case authenticated a socket, joined an authorized campaign room, dispatched an outbox event, and checked that payloads omit offer terms and participant identity. |
+| Existing Phase 1/2 integration coverage | PASS | Foundation (8) and startup marketplace (4) integration cases passed in the full-run output. |
+| ESLint | PASS | `npm run lint`. |
+| Frontend production build | PASS | Vite build succeeded. Vite reports the main JavaScript chunk exceeds its 500 kB advisory threshold. |
+| Browser visual/e2e campaign verification | NOT TESTED | No campaign browser walkthrough was run in this phase. |
+
+### Scope limits
+
+Acquisition campaigns, proposal document attachments, shortlisting, and a user-facing notification inbox are not implemented. Notification records and realtime events are created. Funding and partnership selections remain non-binding; no contracts, payments, or ownership transfers occur. Integration test files remain local and are excluded from the repository.

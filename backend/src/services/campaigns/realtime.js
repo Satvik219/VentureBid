@@ -1,0 +1,69 @@
+// Socket.IO sirf authenticated users ko rooms me join karta hai. Database change
+// commit hone ke baad worker Redis pub/sub se yahan event bhejta hai.
+import { Server } from 'socket.io';
+
+export function createCampaignSocketServer(httpServer, { sessions, database, origins, redis }) {
+  const io = new Server(httpServer, {
+    cors: { origin: origins, credentials: true, methods: ['GET', 'POST'] },
+  });
+  const subscriber = redis.duplicate({ enableOfflineQueue: true, maxRetriesPerRequest: null });
+
+  io.use(async (socket, next) => {
+    try {
+      const token = socket.handshake.auth?.accessToken;
+      socket.data.userId = await sessions.authenticate(token);
+      next();
+    } catch {
+      next(new Error('Authentication required'));
+    }
+  });
+
+  io.on('connection', (socket) => {
+    const userId = socket.data.userId;
+    void socket.join(`user:${userId}`);
+    socket.on('campaign:join', async ({ campaignId } = {}, acknowledge = () => {}) => {
+      try {
+        if (!/^[0-9a-f-]{36}$/i.test(campaignId ?? '')) return acknowledge({ ok: false });
+        const [campaign] = await database.$queryRaw`
+          SELECT c.id, c.visibility, c.founder_id,
+            EXISTS(SELECT 1 FROM funding_proposals p WHERE p.campaign_id = c.id AND p.investor_id = ${userId}::uuid)
+            OR EXISTS(SELECT 1 FROM partnership_proposals p WHERE p.campaign_id = c.id AND p.candidate_id = ${userId}::uuid) AS participant
+          FROM campaigns c WHERE c.id = ${campaignId}::uuid
+        `;
+        if (!campaign || (campaign.visibility !== 'PUBLIC' && campaign.founder_id !== userId && !campaign.participant)) {
+          return acknowledge({ ok: false });
+        }
+        await socket.join(`campaign:${campaignId}`);
+        acknowledge({ ok: true });
+      } catch {
+        acknowledge({ ok: false });
+      }
+    });
+    socket.on('campaign:leave', ({ campaignId } = {}) => {
+      if (/^[0-9a-f-]{36}$/i.test(campaignId ?? '')) void socket.leave(`campaign:${campaignId}`);
+    });
+  });
+
+  subscriber.on('message', (channel, raw) => {
+    if (channel !== 'venturebid:campaign-events') return;
+    try {
+      const event = JSON.parse(raw);
+      const safeEvent = { campaignId: event.campaignId, version: event.version, status: event.status, activeProposalCount: event.activeProposalCount };
+      io.to(`campaign:${event.campaignId}`).emit(event.type, safeEvent);
+      if (event.userId) io.to(`user:${event.userId}`).emit(event.type, safeEvent);
+    } catch {
+      console.error('Campaign realtime event could not be decoded');
+    }
+  });
+  subscriber.on('error', () => console.error('Campaign event subscriber unavailable'));
+  const ready = subscriber.subscribe('venturebid:campaign-events');
+
+  return {
+    io,
+    ready,
+    async close() {
+      await new Promise((resolve) => io.close(resolve));
+      subscriber.disconnect();
+    },
+  };
+}

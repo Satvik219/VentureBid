@@ -44,3 +44,11 @@ Read this file and [PROGRESS.md](PROGRESS.md) at the start of every future phase
 - The centralized Axios client retains Phase 1 cookie and JWT handling with one shared refresh attempt and one retry per protected request. Platform activity, watchlists, notifications, data rooms, and Ask This Startup remain pending. See [startup marketplace flows](docs/STARTUP_MARKETPLACE.md).
 
 After verifying each phase, commit and push the latest shareable files to [Satvik219/VentureBid](https://github.com/Satvik219/VentureBid). Keep test sources, test runner configs, test results, load-test scripts, local environment files, secrets, and private configuration out of Git. Public `.env.example` templates may be committed with placeholders and local development defaults. Run the full test suite locally. Leave GitHub Actions workflows out of the repository until the user requests them.
+
+## Phase 3 implementation
+
+- Funding and partnership campaigns use PostgreSQL-backed draft, scheduled, active, closed, selected, cancelled, and no-deal states. Founders can publish, edit before proposals arrive, cancel, and close without selecting. PostgreSQL locks serialize lifecycle actions and proposal selection; database time determines campaign windows.
+- Investors and prospective partners can submit proposals, revise them while a campaign is open, and view their revision history. Founders can compare active offers and select one only after closure. Offers are non-binding and selection does not imply payment, legal agreement, or ownership transfer.
+- Proposal submission and revision require an `Idempotency-Key`; request fingerprints and stored responses make retries safe. Campaign mutations write an outbox row in the same transaction. BullMQ workers reconcile campaign dates and dispatch notifications and Socket.IO events through Redis.
+- Public and private campaign visibility is enforced on API and socket room joins. Funding amounts use integer paise and ownership uses integer basis points. See [Campaign Engine](docs/CAMPAIGN_ENGINE.md) for API details and current limits.
+- Acquisition campaigns, document uploads, shortlist controls, and a user-facing notification inbox are not part of this phase's delivered functionality.

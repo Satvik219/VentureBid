@@ -49,6 +49,8 @@ export function AuthProvider({ children }) {
     }
   }, [refresh]);
 
+  const getAccessToken = useCallback(() => access.current?.token, []);
+
   useEffect(() => {
     void restore();
   }, [restore]);
@@ -90,7 +92,7 @@ export function AuthProvider({ children }) {
   );
 
   return (
-    <AuthContext.Provider value={{ user, setUser, status, signIn, signOut, restore, request }}>
+    <AuthContext.Provider value={{ user, setUser, status, signIn, signOut, restore, request, getAccessToken }}>
       {children}
     </AuthContext.Provider>
   );

@@ -123,7 +123,7 @@ export function LandingPage() {
               Marketplace opportunities
             </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-              Funding, partnership, and acquisition campaigns are planned for later phases.
+              Explore live funding and partnership campaigns, with acquisitions coming later.
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-3">

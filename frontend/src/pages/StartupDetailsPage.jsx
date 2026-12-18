@@ -20,12 +20,7 @@ export function StartupDetailsPage({ preview = false }) {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-muted p-3 text-deep">
           <p className="text-sm">Founder preview · Only you can open this preview link.</p>
           {data?.startup && data.startup.status !== 'ARCHIVED' && (
-            <Button asChild variant="outline">
-              <Link to={`/dashboard/startups/${startupId}/edit`}>
-                <Pencil size={15} aria-hidden="true" />
-                Edit startup
-              </Link>
-            </Button>
+            <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to={`/dashboard/startups/${startupId}/edit`}><Pencil size={15} aria-hidden="true"/>Edit startup</Link></Button>{data.startup.status === 'PUBLISHED' && <Button asChild><Link to={`/startups/${startupId}/campaigns/new`}>Create a campaign</Link></Button>}</div>
           )}
         </div>
       )}

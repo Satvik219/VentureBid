@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { opportunityTypes } from '@/lib/marketplace';
 
-// Explains today's marketplace and the planned opportunity tools.
+// Explains today's marketplace and how funding and partnership campaigns work.
 export function HowItWorksPage() {
   const journey = [
     ['01', 'Create your profile', UserRoundPlus, 'Share your startup, what you are building and where you want to go.'],
@@ -16,7 +16,7 @@ export function HowItWorksPage() {
       <section className="rounded-[1.5rem] bg-gradient-to-br from-deep via-[#312e81] to-primary px-6 py-10 text-white sm:px-10 sm:py-14">
         <span className="text-xs font-bold uppercase tracking-[.18em] text-fuchsia-200">From idea to opportunity</span>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-5xl">A clearer path to <span className="text-fuchsia-200">what’s next.</span></h1>
-        <p className="mt-3 max-w-2xl text-base leading-7 text-indigo-100">Founders can publish a startup and visitors can explore public profiles today. The marketplace will add campaigns and document tools in later phases.</p>
+        <p className="mt-3 max-w-2xl text-base leading-7 text-indigo-100">Founders publish a startup profile and open funding or partnership campaigns. Visitors can explore public listings and submit proposals to active campaigns.</p>
         <div className="mt-7 flex flex-wrap gap-2"><Button asChild><Link to="/explore">Explore Startups <ArrowRight size={16}/></Link></Button><Button asChild variant="outline"><Link to="/startups/new">List Your Startup</Link></Button></div>
       </section>
 

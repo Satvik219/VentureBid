@@ -5,6 +5,7 @@ import { Queue, Worker } from 'bullmq';
 import Redis from 'ioredis';
 import { loadEnv } from './config/env.js';
 import { createDatabase } from './config/infrastructure.js';
+import { runCampaignJob, scheduleCampaignMaintenance } from './services/campaigns/worker-jobs.js';
 
 const QUEUE_NAME = 'venturebid-maintenance';
 const JOB_NAME = 'purge-expired-sessions';
@@ -16,11 +17,11 @@ const queue = new Queue(QUEUE_NAME, { connection });
 const worker = new Worker(
   QUEUE_NAME,
   async (job) => {
-    if (job.name !== JOB_NAME) throw new Error('Unsupported maintenance job');
-    const result = await database.authSession.deleteMany({
-      where: { expiresAt: { lte: new Date() } },
-    });
-    return result.count;
+    if (job.name === JOB_NAME) {
+      const result = await database.authSession.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+      return result.count;
+    }
+    return runCampaignJob(database, queue, connection, job);
   },
   { connection },
 );
@@ -62,6 +63,7 @@ try {
       },
     },
   );
+  await scheduleCampaignMaintenance(queue);
   console.log('VentureBid maintenance worker started');
 } catch {
   if (!closing) {

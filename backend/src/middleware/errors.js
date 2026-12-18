@@ -32,7 +32,7 @@ export function handleError(error, _request, response, next) {
       },
     });
   }
-  console.error('Request failed', { name: error.name, code: error.code });
+  console.error('Request failed', { name: error.name, code: error.code, message: error.message });
   return response.status(500).json({
     error: { code: 'INTERNAL_ERROR', message: 'The request could not be completed.' },
   });

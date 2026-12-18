@@ -3,12 +3,22 @@
 import { loadEnv } from './config/env.js';
 import { createApiRedis, createDatabase } from './config/infrastructure.js';
 import { createApp } from './app.js';
+import { createServer } from 'node:http';
+import { createSessionService } from './services/auth/sessions.js';
+import { createTokenService } from './services/auth/tokens.js';
+import { createCampaignSocketServer } from './services/campaigns/realtime.js';
 
 const env = loadEnv();
 const database = createDatabase(env.DATABASE_URL);
 const redis = createApiRedis(env.REDIS_URL);
 const app = createApp({ env, database, redis });
-const server = app.listen(env.PORT, env.HOST, () => {
+const server = createServer(app);
+const realtime = createCampaignSocketServer(server, {
+  sessions: createSessionService(database, createTokenService(env)), database,
+  origins: env.CLIENT_ORIGINS, redis,
+});
+await realtime.ready;
+server.listen(env.PORT, env.HOST, () => {
   console.log(`VentureBid API listening on http://${env.HOST}:${env.PORT}`);
 });
 
@@ -16,14 +26,16 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => {
     const deadline = setTimeout(() => server.closeAllConnections(), 12_000);
     deadline.unref();
-    server.close(async (error) => {
-      clearTimeout(deadline);
-      redis.disconnect();
+    void (async () => {
       try {
+        await realtime.close();
+        redis.disconnect();
         await database.$disconnect();
+      } catch {
+        process.exitCode = 1;
       } finally {
-        process.exitCode = error ? 1 : 0;
+      clearTimeout(deadline);
       }
-    });
+    })();
   });
 }

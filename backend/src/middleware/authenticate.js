@@ -10,3 +10,16 @@ export function authenticate(sessions) {
     next();
   };
 }
+
+// Public campaign pages session milne par founder ko private terms dikhati hain,
+// lekin anonymous visitors ko valid campaign padhne se block nahi karti.
+export function authenticateOptional(sessions) {
+  return async (request, _response, next) => {
+    try {
+      request.userId = await sessions.authenticate(getBearer(request));
+    } catch {
+      request.userId = undefined;
+    }
+    next();
+  };
+}
