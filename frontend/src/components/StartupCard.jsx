@@ -51,7 +51,7 @@ export function StartupCard({ startup }) {
           {startup.isDemo && <span>Demo listing</span>}
         </div>
         <div className="mt-auto pt-5">
-          <Button asChild className="w-full">
+          <Button asChild variant="primary" className="w-full">
             <Link to={`/startups/${startup.id}`}>
               View Startup <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
