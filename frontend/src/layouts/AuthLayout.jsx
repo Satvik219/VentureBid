@@ -10,7 +10,7 @@ export function AuthLayout({ children }) {
           alt="VentureBid"
           width="80"
           height="80"
-          className="mb-7 size-20 self-center -translate-x-2"
+          className="mb-7 size-14 self-center -translate-x-2 lg:size-[5.5rem]"
         />
         <p className="max-w-lg text-3xl font-semibold leading-tight tracking-tight lg:text-4xl">
           Where innovation meets opportunity.
