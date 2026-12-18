@@ -14,7 +14,7 @@ Students, developers, entrepreneurs, and founders can showcase startups and proj
 - One JavaScript ESM Express modular monolith with Prisma/PostgreSQL, Redis, BullMQ, Socket.IO, Zod, bcrypt, JWT, Google Identity Services and Cloudinary. The BullMQ worker runs from the backend codebase as one separate process. PostgreSQL is authoritative. Redis supports request limiting, caching, and background work.
 - Common campaign infrastructure will support FUNDING, PARTNERSHIP, and ACQUISITION. The LLM has no authority over bidding, campaign selection, ownership, or critical database mutations.
 - Future RAG uses LangChain.js, Gemini and Gemini Embeddings, maintained PDF extraction via PDF.js or compatible library, RecursiveCharacterTextSplitter, pgvector, PostgreSQL full-text search, hybrid retrieval and Reciprocal Rank Fusion.
-- Vitest, Supertest, React Testing Library, Playwright and k6 cover the appropriate layers. Docker, Compose and GitHub Actions support repeatable verification. Target Vercel, Railway or Render, Supabase PostgreSQL, and managed Redis.
+- Vitest, Supertest, React Testing Library, Playwright and k6 cover the appropriate layers. Docker and Compose support repeatable local verification. Target Vercel, Railway or Render, Supabase PostgreSQL, and managed Redis.
 - Source code uses JavaScript and JSX only. The project excludes TypeScript, Next.js, Python, MongoDB, Kafka, Kubernetes, custom ML models, deep learning, and unnecessary microservices.
 
 ## Engineering standards
@@ -35,4 +35,4 @@ Add normalized models incrementally with real foreign keys, unique constraints, 
 
 Read this file and [PROGRESS.md](PROGRESS.md) at the start of every future phase. Preserve previously implemented features. Start the next phase only after the user provides its prompt.
 
-After verifying each phase, commit and push the latest shareable files to [Satvik219/Ventura](https://github.com/Satvik219/Ventura). Keep test sources, test runner configs, test results, load-test scripts, local environment files, secrets, and private configuration out of Git. Public `.env.example` templates may be committed with placeholders and local development defaults. Run the full test suite locally and keep the committed CI workflow runnable with the files in Git.
+After verifying each phase, commit and push the latest shareable files to [Satvik219/Ventura](https://github.com/Satvik219/Ventura). Keep test sources, test runner configs, test results, load-test scripts, local environment files, secrets, and private configuration out of Git. Public `.env.example` templates may be committed with placeholders and local development defaults. Run the full test suite locally. Leave GitHub Actions workflows out of the repository until the user requests them.

@@ -10,7 +10,7 @@ Verification date: 18 December 2026.
 - Express `/api/v1` with authentication, profile, avatar, liveness, and readiness endpoints. Helmet, exact-origin CORS, CSRF checks, Zod validation, Redis-backed rate limits, and centralized public errors.
 - PostgreSQL migration for users, sessions, and hashed refresh tokens. Prisma supports local migration development and release deployment.
 - BullMQ worker schedules and runs PostgreSQL cleanup for expired sessions. The same backend image can run the API or worker.
-- Environment examples, Docker Compose, Dockerfile, GitHub Actions workflow, Vercel routing config, and k6 smoke script. See [setup and deployment](README.md) and [database architecture](docs/database-architecture.md).
+- Environment examples, Docker Compose, Dockerfile, Vercel routing config, and k6 smoke script. See the [project overview](README.md) and [database architecture](docs/database-architecture.md).
 
 ### Verification
 
@@ -32,7 +32,7 @@ Verification date: 18 December 2026.
 | Frontend build and lint                         | PASS       | Vite built a production bundle and ESLint passed.                                                                                                                                                                                         |
 | Worker                                          | PASS       | A BullMQ job purged a disposable expired session and retained an active session.                                                                                                                                                          |
 | Backend Docker image and k6                     | PASS       | The final image built and reached readiness in production mode. A 10-second, two-VU smoke test passed all 40 liveness and readiness checks with zero failed HTTP requests.                                                                |
-| Hosted deployment and GitHub Actions run        | NOT TESTED | The deployment setup and workflow are present. Verification ran locally.                                                                                                                                                                  |
+| Hosted deployment                               | NOT TESTED | Verification ran locally.                                                                                                                                                                                                                 |
 
 Vitest totals were 11 backend tests, 3 React tests, and 8 API integration tests. Playwright passed its 1 browser test.
 
@@ -52,4 +52,4 @@ Startup listings, campaigns, funding and partnership proposals, revisions and co
 
 ### Repository publication
 
-Phase releases go to `Satvik219/Ventura`. The local workspace retains test sources, runner configs, results, and load-test scripts. GitHub CI runs the build, lint, formatting, and migration checks. Private environment files stay local.
+Phase releases go to `Satvik219/Ventura`. The local workspace retains test sources, runner configs, results, load-test scripts, and private environment files. Verification runs locally while the GitHub Actions workflow is paused.
