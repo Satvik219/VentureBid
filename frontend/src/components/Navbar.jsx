@@ -75,7 +75,7 @@ export function Navbar() {
                 </Button>
               </div>
             )}
-            <Button asChild variant="primary" className="hidden md:inline-flex">
+            <Button asChild variant="white" className="hidden md:inline-flex">
               <Link to="/startups/new">
                 <Plus size={16} aria-hidden="true" />
                 List Your Startup
@@ -142,7 +142,7 @@ export function Navbar() {
                 </Link>
               </>
             )}
-            <Button asChild variant="primary" className="mt-2 justify-self-start">
+            <Button asChild variant="white" className="mt-2 justify-self-start">
               <Link to="/startups/new">
                 <Plus size={16} aria-hidden="true" />
                 List Your Startup

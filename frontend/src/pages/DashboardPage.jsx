@@ -125,7 +125,7 @@ export function DashboardPage({ list = false }) {
                 : 'Keep track of the startups you’ve listed.'}
             </p>
           </div>
-          <Button asChild>
+          <Button asChild variant="white">
             <Link to="/startups/new">
               <Plus size={16} aria-hidden="true" />
               List Your Startup

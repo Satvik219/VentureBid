@@ -56,7 +56,7 @@ export function LandingPage() {
               </label>
               <Button type="submit" variant="search">Search</Button>
             </form>
-            <Button asChild variant="primary" className="mt-3">
+            <Button asChild variant="white" className="mt-3">
               <Link to="/startups/new">
                 List Your Startup <ArrowUpRight size={15} aria-hidden="true" />
               </Link>
@@ -174,7 +174,7 @@ export function LandingPage() {
           </Link>
         </div>
       </section>
-      <section className="relative overflow-hidden bg-gradient-to-br from-deep via-[#312e81] to-[#6d28d9] py-12 text-white sm:py-16"><div className="site-container flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-fuchsia-200">Your next chapter starts here</p><h2 className="mt-2 text-3xl font-semibold tracking-tight">Bring your big idea into view.</h2><p className="mt-2 text-sm text-violet-100">Create a profile and meet the people who can help it grow.</p></div><Button asChild variant="secondary"><Link to="/startups/new">List Your Startup <ArrowRight size={16}/></Link></Button></div></section>
+      <section className="relative overflow-hidden bg-gradient-to-br from-deep via-[#312e81] to-[#6d28d9] py-12 text-white sm:py-16"><div className="site-container flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-fuchsia-200">Your next chapter starts here</p><h2 className="mt-2 text-3xl font-semibold tracking-tight">Bring your big idea into view.</h2><p className="mt-2 text-sm text-violet-100">Create a profile and meet the people who can help it grow.</p></div><Button asChild variant="white"><Link to="/startups/new">List Your Startup <ArrowRight size={16}/></Link></Button></div></section>
     </main>
   );
 }

@@ -12,6 +12,7 @@ const variants = cva(
         primary:
           'border-0 bg-[linear-gradient(110deg,#6d28d9,#a21caf_55%,#ec4899)] text-white shadow-sm shadow-violet-900/15 hover:shadow-md',
         search: 'border border-[#5b21b6] bg-[#5b21b6] text-white hover:border-[#4c1d95] hover:bg-[#4c1d95]',
+        white: 'border border-violet-200 bg-white text-deep hover:bg-violet-50',
         outline:
           'border-0 bg-[linear-gradient(110deg,#6d28d9,#a21caf_55%,#ec4899)] text-white shadow-sm shadow-violet-900/15 hover:shadow-md',
         lavender:
