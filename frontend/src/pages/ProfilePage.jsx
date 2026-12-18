@@ -7,7 +7,6 @@ import { toast } from 'sonner';
 import { FormField } from '@/components/FormField';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
-import { Brand } from '@/layouts/Brand';
 import { errorMessage } from '@/services/api';
 
 const list = (value, separator) =>
@@ -93,17 +92,14 @@ export function ProfilePage() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-          <Brand />
+      <main className="mx-auto max-w-5xl px-5 py-10">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl font-semibold tracking-tight">Your profile</h1>
           <Button variant="outline" onClick={logout} disabled={busy}>
             <LogOut size={16} aria-hidden="true" />
             {signingOut ? 'Signing out…' : 'Sign out'}
           </Button>
         </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-5 py-10">
-        <h1 className="text-3xl font-semibold tracking-tight">Your profile</h1>
         <div className="mt-6 grid items-start gap-5 md:grid-cols-[16rem_minmax(0,1fr)]">
           <section className="card">
             <div className="mb-4 grid size-20 place-items-center overflow-hidden rounded-full bg-muted">

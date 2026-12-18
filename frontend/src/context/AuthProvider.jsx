@@ -67,18 +67,27 @@ export function AuthProvider({ children }) {
     });
   }
 
-  async function request(path, options) {
-    const original = access.current;
-    try {
-      return await authorizedRequest(path, original?.token, options);
-    } catch (error) {
-      if (error.response?.status !== 401 || !original) throw error;
-      const next = original === access.current ? await refresh() : access.current;
-      // Dusre tab me account badal sakta hai, isliye old mutation same user ke liye hi retry hoti hai.
-      if (next?.userId !== original.userId) throw error;
-      return authorizedRequest(path, next.token, options);
-    }
-  }
+  const request = useCallback(
+    async (path, options) => {
+      const original = access.current;
+      try {
+        return await authorizedRequest(path, original?.token, options);
+      } catch (error) {
+        if (error.response?.status !== 401 || !original || options?.signal?.aborted) throw error;
+        let next;
+        try {
+          next = original === access.current ? await refresh() : access.current;
+        } catch (refreshError) {
+          if (original === access.current) applySession(null);
+          throw refreshError;
+        }
+        // Dusre tab me account badal sakta hai, isliye old mutation same user ke liye hi retry hoti hai.
+        if (next?.userId !== original.userId) throw error;
+        return authorizedRequest(path, next.token, options);
+      }
+    },
+    [applySession, refresh],
+  );
 
   return (
     <AuthContext.Provider value={{ user, setUser, status, signIn, signOut, restore, request }}>

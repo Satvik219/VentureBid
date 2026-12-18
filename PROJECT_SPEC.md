@@ -35,4 +35,12 @@ Add normalized models incrementally with real foreign keys, unique constraints, 
 
 Read this file and [PROGRESS.md](PROGRESS.md) at the start of every future phase. Preserve previously implemented features. Start the next phase only after the user provides its prompt.
 
-After verifying each phase, commit and push the latest shareable files to [Satvik219/Ventura](https://github.com/Satvik219/Ventura). Keep test sources, test runner configs, test results, load-test scripts, local environment files, secrets, and private configuration out of Git. Public `.env.example` templates may be committed with placeholders and local development defaults. Run the full test suite locally. Leave GitHub Actions workflows out of the repository until the user requests them.
+## Phase 2 implementation
+
+- The marketplace uses the purple, white, and black visual system with locally hosted Inter. Public pages have horizontal navigation, responsive mobile menus, a landing page, startup discovery, public listing details, and How It Works. Signed-in founders have a dashboard, listing editor, and protected previews.
+- Startup records belong to one user. Drafts default to private. Publishing validates required fields and public visibility. Setting a live listing to private withdraws it to draft. Published listings can be archived and remain available to their owner as read-only previews. Founder reports are identified as such.
+- Listing images are decoded, resized, and stored in Cloudinary as authenticated WebP assets. A founder can upload one logo, one cover, and five screenshots. The API signs time-limited delivery links only after checking listing access.
+- Discovery uses PostgreSQL weighted keyword search with industry, stage, campaign type, recency, sorting, and pagination. Only public published records are discoverable. Development demos are labeled and excluded from production. Campaign filtering has no matching results until real campaigns exist.
+- The centralized Axios client retains Phase 1 cookie and JWT handling with one shared refresh attempt and one retry per protected request. Platform activity, watchlists, notifications, data rooms, and Ask This Startup remain pending. See [startup marketplace flows](docs/STARTUP_MARKETPLACE.md).
+
+After verifying each phase, commit and push the latest shareable files to [Satvik219/VentureBid](https://github.com/Satvik219/VentureBid). Keep test sources, test runner configs, test results, load-test scripts, local environment files, secrets, and private configuration out of Git. Public `.env.example` templates may be committed with placeholders and local development defaults. Run the full test suite locally. Leave GitHub Actions workflows out of the repository until the user requests them.

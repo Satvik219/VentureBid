@@ -46,10 +46,51 @@ ESLint and Prettier passed. A local Chromium smoke check also rendered the sign-
 - The lockfile pins Prisma's Effect dependency to a patched 3.x release. Prisma Client generation and migrations were verified with that version.
 - This workspace uses loopback ports `55432` for PostgreSQL and `56379` for Redis to avoid a conflict with the pre-existing PostgreSQL service. The frontend and API use ports 5173 and 4000.
 
-### Pending for later phases
+### Pending at the end of Phase 1
 
 Startup listings, campaigns, funding and partnership proposals, revisions and comparison, real-time acquisitions and bidding, documents and data room access, RAG, watchlists, notifications, idempotency, and the outbox. The database architecture document records their proposed relationships. Continue only when the next phase is requested.
 
 ### Repository publication
 
-Phase releases go to `Satvik219/Ventura`. The local workspace retains test sources, runner configs, results, load-test scripts, and private environment files. Verification runs locally while the GitHub Actions workflow is paused.
+Phase releases go to `Satvik219/VentureBid`. The local workspace retains test sources, runner configs, results, load-test scripts, and private environment files. Verification runs locally while the GitHub Actions workflow is paused.
+
+## Phase 2 — Frontend and startup marketplace
+
+### Completed
+
+- Public landing page, Explore Startups, startup details, and How It Works. The marketplace uses the purple palette and locally served Inter, with sticky horizontal navigation and a mobile disclosure menu.
+- Owner dashboard with listing counts from PostgreSQL, My Startups, and profile settings. The editor supports drafts, public previews, publishing, updates, withdrawal to draft, archiving, and image management.
+- Weighted PostgreSQL keyword search, industry and stage filters, a 30-day recency filter, sorting, and pagination. The public API reads published public listings and excludes development demos in production.
+- One logo, one cover, and up to five screenshots per listing. The API validates decoded image bytes and stores authenticated WebP assets through Cloudinary. Signed delivery links are scoped by the startup API's visibility rules.
+- Phase 1 account and profile flows continue to use the existing API and session model. An expired protected request shares one refresh operation and retries once.
+
+### Verification
+
+| Check                                                           | Status     | Evidence                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 1 regression                                              | PASS       | 11 backend unit tests, 3 React tests, 8 Phase 1 integration tests, and the existing Chromium account and profile flow passed.                                                                                                                                                   |
+| Registration, password login, logout, private routes            | PASS       | Chromium exercised account creation, login return, profile editing, session restoration, and sign-out.                                                                                                                                                                          |
+| Refresh and failed refresh redirect                             | PASS       | Chromium exercised a protected 401, one refresh, and one retry. A rejected refresh returned the user to sign-in.                                                                                                                                                                |
+| Startup creation, draft saving, preview, publish, edit, archive | PASS       | Chromium completed the founder lifecycle against the test API. Integration tests checked incomplete publication, withdrawal to draft, and archived read-only state.                                                                                                             |
+| Ownership, visibility, and URL validation                       | PASS       | Integration tests rejected unauthenticated creation, non-owner writes and previews, private public reads, and malformed or credential-bearing URLs.                                                                                                                             |
+| Upload types, sizes, counts, and replacement                    | PASS       | Integration tests used real image decoding and a mocked Cloudinary boundary. They checked invalid bytes, multipart and size rejection, replacement cleanup, and concurrent competition for the last screenshot slot. Chromium verified the editor displays invalid-file errors. |
+| Live Cloudinary delivery                                        | BLOCKED    | No live credentials were available. Signed delivery and configured provider upload remain pending a live credential check.                                                                                                                                                      |
+| Google login integration                                        | PASS       | Phase 1 backend tests exercised Google credential and account handling through the mocked SDK.                                                                                                                                                                                  |
+| Live Google sign-in                                             | BLOCKED    | No Google OAuth web client configuration was available.                                                                                                                                                                                                                         |
+| Search, filters, sorting, and pagination                        | PASS       | PostgreSQL integration tests covered indexed search, industry, stage, recency, campaign-filter empty results, sorting, and pagination. Chromium exercised search and filter controls.                                                                                           |
+| Dashboard and navigation                                        | PASS       | Chromium exercised listing counts, dashboard actions, protected navigation, mobile menu controls, keyboard dismissal, and live links.                                                                                                                                           |
+| Desktop, tablet, and mobile layouts                             | PASS       | Inspected real Chromium screenshots of landing, Explore, details, dashboard, and editor. The browser checked 1440, 820, 390, and 320-pixel public layouts for horizontal overflow. The checked text and button palette pairs meet WCAG AA contrast.                             |
+| Loading, empty, error, and recovery states                      | PASS       | Chromium observed the loading skeleton, API error, retry, and empty state.                                                                                                                                                                                                      |
+| Migration, frontend build, local Docker and readiness           | PASS       | The new migration applied to development and test DBs, Prisma detected no schema drift, Vite built the app, and the production-mode image started. All 40 k6 health and readiness checks passed.                                                                                |
+| Hosted deployment                                               | NOT TESTED | This phase was verified locally.                                                                                                                                                                                                                                                |
+
+The final integration run passed 12 tests across both phases. The final Chromium run passed all four browser tests.
+
+### Decisions and pending integrations
+
+- Publishing is the founder's approval to make a listing public. Phase 2 has no independent verification or moderation badge. Traction and optional revenue are founder-reported.
+- Changing visibility to Private returns a published record to draft. Archiving is available for published listings and preserves a read-only owner preview.
+- Signed startup image links expire after 15 minutes. Live delivery depends on Cloudinary configuration. Existing provider cleanup failures are logged and may leave an unreferenced asset.
+- Campaigns, funding and partnership proposals, acquisitions and bids, selected deals, watchlists, notifications, data rooms, and Ask This Startup remain pending. Their pages explain the planned behavior. Public campaign filtering returns no results until actual campaign records exist.
+- Three local demo listings were used during inspection. They are labeled in development. A production-mode Docker check confirmed those fixtures were excluded from discovery. Test and seed sources remain local.
+- No unresolved defects were observed in the verified flows. Live provider checks remain blocked. See [the startup marketplace guide](docs/STARTUP_MARKETPLACE.md) for implementation details.

@@ -21,8 +21,16 @@ export async function authorizedRequest(path, accessToken, options) {
   const { data } = await api.request({
     ...options,
     url: path,
-    headers: { Authorization: `Bearer ${accessToken}` },
+    headers: {
+      ...options?.headers,
+      ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+    },
   });
+  return data;
+}
+
+export async function publicRequest(path, options) {
+  const { data } = await api.request({ ...options, url: path });
   return data;
 }
 

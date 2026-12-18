@@ -1,48 +1,127 @@
-// Router provider ki session state resolve hone ke baad hi protected profile
-// render karta hai. Temporary API outage par retry diya jaata hai.
-import { Navigate, Route, Routes } from 'react-router-dom';
+// Public discovery auth restore se independent hai. Owner pages par guard
+// pehle session resolve karta hai aur phir authenticated content mount hota hai.
+import { useEffect } from 'react';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Footer } from '@/components/Footer';
+import { Navbar } from '@/components/Navbar';
+import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
-import { AuthLayout } from '@/layouts/AuthLayout';
 import { AuthPage } from '@/pages/AuthPage';
+import { DashboardPage } from '@/pages/DashboardPage';
+import { ExplorePage } from '@/pages/ExplorePage';
+import { HowItWorksPage } from '@/pages/HowItWorksPage';
+import { LandingPage } from '@/pages/LandingPage';
 import { ProfilePage } from '@/pages/ProfilePage';
+import { StartupDetailsPage } from '@/pages/StartupDetailsPage';
+import { StartupEditorPage } from '@/pages/StartupEditorPage';
+
+function GuestRoute({ signUp = false }) {
+  const { status } = useAuth();
+  const { state } = useLocation();
+  const from = state?.from;
+  if (status === 'authenticated')
+    return (
+      <Navigate
+        to={typeof from === 'string' && /^\/(?!\/)/.test(from) ? from : '/profile'}
+        replace
+      />
+    );
+  return <AuthPage key={signUp ? 'register' : 'login'} signUp={signUp} />;
+}
+
+function ProfileRoute() {
+  const { user } = useAuth();
+  return <ProfilePage key={user.id} />;
+}
+
+function RouteScroll() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      const frame = requestAnimationFrame(() =>
+        document.getElementById(hash.slice(1))?.scrollIntoView(),
+      );
+      return () => cancelAnimationFrame(frame);
+    }
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+  }, [pathname, hash]);
+  return null;
+}
 
 export function SessionRoutes() {
-  const { status, restore, user } = useAuth();
-  if (status === 'loading')
-    return (
-      <AuthLayout>
-        <p role="status">Checking your session…</p>
-      </AuthLayout>
-    );
-  if (status === 'unavailable')
-    return (
-      <AuthLayout>
-        <div>
-          <h1 className="text-2xl font-semibold">VentureBid is temporarily unavailable</h1>
-          <Button className="mt-4" onClick={restore}>
-            Try again
-          </Button>
-        </div>
-      </AuthLayout>
-    );
-
-  const signedIn = status === 'authenticated';
   return (
-    <Routes>
-      <Route
-        path="/login"
-        element={signedIn ? <Navigate to="/profile" replace /> : <AuthPage key="login" />}
-      />
-      <Route
-        path="/register"
-        element={signedIn ? <Navigate to="/profile" replace /> : <AuthPage key="register" signUp />}
-      />
-      <Route
-        path="/profile"
-        element={signedIn ? <ProfilePage key={user.id} /> : <Navigate to="/login" replace />}
-      />
-      <Route path="*" element={<Navigate to={signedIn ? '/profile' : '/login'} replace />} />
-    </Routes>
+    <div className="flex min-h-dvh flex-col">
+      <RouteScroll />
+      <Navbar />
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/explore" element={<ExplorePage />} />
+        <Route path="/how-it-works" element={<HowItWorksPage />} />
+        <Route path="/login" element={<GuestRoute />} />
+        <Route path="/register" element={<GuestRoute signUp />} />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfileRoute />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/startups/new"
+          element={
+            <ProtectedRoute>
+              <StartupEditorPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/startups/:startupId" element={<StartupDetailsPage />} />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <DashboardPage key="overview" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/startups"
+          element={
+            <ProtectedRoute>
+              <DashboardPage key="list" list />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/startups/:startupId/preview"
+          element={
+            <ProtectedRoute>
+              <StartupDetailsPage preview />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/startups/:startupId/edit"
+          element={
+            <ProtectedRoute>
+              <StartupEditorPage editing />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <main className="site-container py-12">
+              <h1 className="text-2xl font-semibold">Page not found</h1>
+              <Button asChild className="mt-4">
+                <Link to="/explore">Explore Startups</Link>
+              </Button>
+            </main>
+          }
+        />
+      </Routes>
+      <Footer />
+    </div>
   );
 }

@@ -2,7 +2,7 @@
 // Express final validation karta hai aur API error user ko form par dikhata hai.
 import { useCallback, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { FormField } from '@/components/FormField';
 import { GoogleSignIn } from '@/components/GoogleSignIn';
@@ -15,6 +15,7 @@ const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
 export function AuthPage({ signUp = false }) {
   const { signIn } = useAuth();
+  const { state } = useLocation();
   const [failure, setFailure] = useState('');
   const [googlePending, setGooglePending] = useState(false);
   const {
@@ -56,7 +57,7 @@ export function AuthPage({ signUp = false }) {
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {signUp ? 'Already have an account?' : 'New to VentureBid?'}{' '}
-          <Link className="text-link" to={signUp ? '/login' : '/register'}>
+          <Link className="text-link" to={signUp ? '/login' : '/register'} state={state}>
             {signUp ? 'Sign in' : 'Create an account'}
           </Link>
         </p>

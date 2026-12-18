@@ -10,4 +10,4 @@ VentureBid is a marketplace for people building startups and software projects. 
 
 The project also plans to let authorized investors ask questions about documents that a founder shares, such as a pitch deck or business plan. Funding and partnership offers are non-binding, and acquisitions are simulated.
 
-So far, VentureBid supports account creation, sign-in, and profile editing. Listings, offers, bidding, and document Q&A are planned for later phases.
+You can create an account, publish a startup listing, and search public listings by industry or stage. Founders can save drafts, preview listings, and archive them from their dashboard. Offers, auctions, and document Q&A are planned for later phases.

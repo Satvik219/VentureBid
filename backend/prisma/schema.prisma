@@ -25,6 +25,7 @@ model User {
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   sessions       AuthSession[]
+  startups       Startup[]
 
   @@map("users")
 }
@@ -53,4 +54,78 @@ model RefreshToken {
 
   @@index([sessionId])
   @@map("refresh_tokens")
+}
+
+// Startup ke owner aur images ke foreign keys cascade hote hain. Lifecycle
+// checks aur generated search document migration me PostgreSQL enforce karta hai.
+enum StartupStage {
+  IDEA
+  PROTOTYPE
+  MVP
+  EARLY_STAGE
+  REVENUE_GENERATING
+}
+
+enum StartupStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum StartupVisibility {
+  PRIVATE
+  PUBLIC
+}
+
+enum StartupImageKind {
+  LOGO
+  COVER
+  SCREENSHOT
+}
+
+model Startup {
+  id              String                   @id @default(uuid()) @db.Uuid
+  ownerId         String                   @map("owner_id") @db.Uuid
+  owner           User                     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name            String
+  tagline         String                   @default("")
+  industry        String?
+  stage           StartupStage?
+  problem         String                   @default("")
+  solution        String                   @default("")
+  description     String                   @default("")
+  businessModel   String                   @default("") @map("business_model")
+  targetCustomers String                   @default("") @map("target_customers")
+  techStack       String[]                 @default([]) @map("tech_stack")
+  founderInfo     String                   @default("") @map("founder_info")
+  teamSize        Int?                     @map("team_size")
+  traction        String                   @default("")
+  revenue         String                   @default("")
+  demoUrl         String                   @default("") @map("demo_url")
+  websiteUrl      String                   @default("") @map("website_url")
+  status          StartupStatus            @default(DRAFT)
+  visibility      StartupVisibility        @default(PRIVATE)
+  isDemo          Boolean                  @default(false) @map("is_demo")
+  publishedAt     DateTime?                @map("published_at") @db.Timestamptz(3)
+  archivedAt      DateTime?                @map("archived_at") @db.Timestamptz(3)
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  searchDocument  Unsupported("tsvector")? @default(dbgenerated()) @map("search_document")
+  images          StartupImage[]
+
+  @@index([ownerId, updatedAt(sort: Desc)])
+  @@index([status, visibility, publishedAt(sort: Desc)])
+  @@map("startups")
+}
+
+model StartupImage {
+  id        String           @id @default(uuid()) @db.Uuid
+  startupId String           @map("startup_id") @db.Uuid
+  startup   Startup          @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  kind      StartupImageKind
+  position  Int
+  publicId  String           @unique @map("public_id")
+
+  @@unique([startupId, kind, position])
+  @@map("startup_images")
 }

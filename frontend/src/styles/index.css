@@ -1,62 +1,66 @@
 @import 'tailwindcss';
 
 :root {
-  color-scheme: dark;
-  --background: #111610;
-  --foreground: #f1f5ed;
-  --card: #191f18;
-  --muted: #252f25;
-  --muted-foreground: #a9b8a5;
-  --border: #394536;
-  --primary: #b5f27c;
-  --primary-foreground: #172811;
-  --destructive: #ffaaa2;
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  color-scheme: light;
+  --background: #f8f7fc;
+  --foreground: #111111;
+  --charcoal: #18181b;
+  --card: #ffffff;
+  --muted: #ede9fe;
+  --muted-foreground: #6b7280;
+  --border: #e5e7eb;
+  --primary: #6d28d9;
+  --primary-hover: #5b21b6;
+  --secondary: #7c3aed;
+  --deep: #4c1d95;
+  --primary-foreground: #ffffff;
+  --success: #16a34a;
+  --warning: #d97706;
+  --destructive: #dc2626;
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-charcoal: var(--charcoal);
   --color-card: var(--card);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-deep: var(--deep);
   --color-primary-foreground: var(--primary-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-destructive: var(--destructive);
 }
 
 body {
   @apply min-w-72 bg-background text-foreground antialiased;
 }
+a,
 button,
-a {
-  @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+summary {
+  @apply focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-primary;
 }
-.auth-layout {
-  @apply grid min-h-dvh md:grid-cols-2;
+section[id],
+div[id],
+h2[id] {
+  scroll-margin-top: 6rem;
 }
-.brand-panel {
-  @apply relative isolate flex flex-col overflow-hidden border-border bg-card px-6 py-6 md:min-h-dvh md:border-r md:px-12 md:py-10 xl:px-16;
-  background-image: radial-gradient(ellipse at 75% 100%, #263922 0%, transparent 70%);
-}
-.brand-panel::after {
-  content: '';
-  @apply pointer-events-none absolute -z-10 inset-0;
-  background-image:
-    linear-gradient(#b5f27c0e 1px, transparent 1px),
-    linear-gradient(90deg, #b5f27c0e 1px, transparent 1px);
-  background-size: 3rem 3rem;
-  mask-image: linear-gradient(transparent 15%, #000);
-}
-.brand-copy {
-  @apply hidden md:my-auto md:block md:pb-16 md:pt-20;
-}
-.auth-content {
-  @apply flex items-center justify-center px-6 py-12 md:py-16;
+@layer components {
+  .site-container {
+    @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-10;
+  }
 }
 .field {
-  @apply w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary;
+  @apply min-h-11 w-full min-w-0 rounded-md border border-[#a8a6b1] bg-card px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary;
+}
+.field::placeholder {
+  @apply text-muted-foreground;
 }
 .field[aria-invalid='true'] {
   @apply border-destructive;
@@ -68,5 +72,14 @@ a {
   @apply font-semibold text-primary underline-offset-4 hover:underline;
 }
 .card {
-  @apply rounded-xl border border-border bg-card p-5 sm:p-6;
+  @apply rounded-lg border border-border bg-card p-5 sm:p-6;
+}
+.auth-layout {
+  @apply grid flex-1 md:grid-cols-[0.85fr_1fr];
+}
+.brand-panel {
+  @apply flex min-w-0 flex-col justify-center bg-deep px-7 py-9 text-white sm:px-12 md:p-14 xl:p-20;
+}
+.auth-content {
+  @apply flex items-center justify-center px-6 py-10 md:py-16;
 }

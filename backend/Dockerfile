@@ -8,6 +8,7 @@ COPY backend/package.json ./backend/
 COPY frontend/package.json ./frontend/
 RUN npm ci --workspace backend --omit=dev
 COPY backend ./backend
+COPY shared ./shared
 RUN npm run db:generate
 USER node
 EXPOSE 4000

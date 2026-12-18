@@ -9,7 +9,7 @@ export default function App() {
       <AuthProvider>
         <SessionRoutes />
       </AuthProvider>
-      <Toaster theme="dark" richColors position="bottom-right" />
+      <Toaster theme="light" richColors position="bottom-right" />
     </BrowserRouter>
   );
 }

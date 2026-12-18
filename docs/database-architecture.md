@@ -10,11 +10,16 @@
 
 An account must have a password hash or Google subject. Authenticated API requests check the session in PostgreSQL. Refresh rotation locks the session row before consuming a token and issuing its replacement in the same transaction. If a consumed token is replayed, the entire session is revoked. Independent logins create separate sessions. An expiry-indexed worker job removes old sessions and their token history. Redis availability affects readiness and rate limiting while session validity stays in PostgreSQL.
 
+## Phase 2 schema
+
+`Startup` uses a UUID and an indexed owner foreign key to `User`. PostgreSQL checks lifecycle timestamps and public visibility. Discovery queries use a generated weighted search document and a partial GIN index on public, published records.
+
+`StartupImage` belongs to a startup, stores a unique Cloudinary asset ID, and has a unique slot within each kind. Database constraints reserve one slot each for the logo and cover and five slots for screenshots. Owner actions lock the startup row before changing lifecycle state or image slots.
+
 ## Future models
 
 | Model                      | Intended relationships and constraints                                                                                         |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Startup                    | Owner FK to User; startup slug uniqueness per owner; owner and visibility indexes                                              |
 | Campaign                   | FK to Startup; discriminator and lifecycle; index on startup/status and status/window                                          |
 | FundingCampaignDetails     | One-to-one PK/FK to Campaign; funding goal and equity constraints                                                              |
 | PartnershipCampaignDetails | One-to-one PK/FK to Campaign; ownership terms and partner requirements                                                         |

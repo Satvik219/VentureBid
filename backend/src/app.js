@@ -14,12 +14,16 @@ import { createRateLimiter } from './middleware/rate-limit.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { userRoutes } from './routes/users.js';
+import { startupRoutes } from './routes/startups.js';
 import { createAccountService } from './services/auth/accounts.js';
 import { createGoogleVerifier } from './services/auth/google.js';
 import { createSessionService } from './services/auth/sessions.js';
 import { createTokenService } from './services/auth/tokens.js';
-import { createAvatarStorage } from './services/profile/cloudinary.js';
+import { createAvatarStorage, createStartupStorage } from './services/profile/cloudinary.js';
 import { createProfileService } from './services/profile/profiles.js';
+import { createStartupDiscovery } from './services/startups/startup-discovery.js';
+import { createStartupImages } from './services/startups/startup-images.js';
+import { createStartupService } from './services/startups/startups.js';
 
 const MINUTE_MS = 60_000;
 
@@ -30,6 +34,7 @@ export function createApp({
   rateLimitRedis = redis,
   verifyGoogle,
   storage,
+  startupStorage = createStartupStorage(env),
   checks,
 }) {
   const app = express();
@@ -52,7 +57,7 @@ export function createApp({
     cors({
       origin: browser.corsOrigin,
       credentials: true,
-      methods: ['GET', 'POST', 'PATCH'],
+      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
       allowedHeaders: ['Authorization', 'Content-Type', CSRF_HEADER],
     }),
   );
@@ -71,9 +76,10 @@ export function createApp({
       response.set('Cache-Control', 'no-store');
       next();
     },
-    express.json({ limit: '32kb' }),
     cookieParser(),
   );
+  app.use(`${API_PREFIX}/startups`, express.json({ limit: '96kb' }));
+  app.use(API_PREFIX, express.json({ limit: '32kb' }));
   app.use(
     `${API_PREFIX}/auth`,
     authRoutes(createAuthController(env, accounts, sessions, profiles), {
@@ -88,6 +94,17 @@ export function createApp({
     userRoutes(createUserController(profiles), {
       protect,
       avatarLimit: limiter('avatar', 15, 15),
+    }),
+  );
+  app.use(
+    `${API_PREFIX}/startups`,
+    startupRoutes({
+      discovery: createStartupDiscovery(database, startupStorage, env.NODE_ENV !== 'production'),
+      startups: createStartupService(database, startupStorage),
+      images: createStartupImages(database, startupStorage),
+      protect,
+      imageLimit: limiter('startup-images', 15, 30),
+      mutationLimit: limiter('startup-mutations', 15, 90),
     }),
   );
   app.use(notFound, handleError);
