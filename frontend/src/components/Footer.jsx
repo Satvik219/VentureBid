@@ -44,7 +44,7 @@ export function Footer() {
             Sign in
           </Link>
         </nav>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+        <div className="flex flex-wrap items-start gap-x-2 gap-y-3">
           <strong className="text-sm">Contact</strong>
           <a
             href="mailto:venturebid@gmail.com"
