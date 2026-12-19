@@ -37,7 +37,7 @@ export function LandingPage() {
               onSubmit={search}
               role="search"
               aria-label="Startup discovery"
-              className="mt-7 flex max-w-xl flex-wrap gap-2 rounded-2xl border border-violet-200 bg-white/80 p-2 shadow-xl shadow-violet-900/10 backdrop-blur sm:flex-nowrap"
+              className="mt-7 flex max-w-xl flex-wrap gap-2 rounded-2xl border border-border bg-card/80 p-2 shadow-xl shadow-deep/10 backdrop-blur sm:flex-nowrap"
             >
               <label className="relative min-w-[10rem] flex-1">
                 <span className="sr-only">Search startups</span>
@@ -74,7 +74,7 @@ export function LandingPage() {
                 <Link
                   key={category}
                   to={`/explore?industry=${industry}`}
-                  className="rounded-full border border-violet-200 bg-white/75 px-3 py-1.5 text-xs font-semibold text-deep transition hover:border-primary hover:text-primary"
+                  className="rounded-full border border-border bg-card/75 px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary hover:text-primary"
                 >
                   {category}
                 </Link>
@@ -140,7 +140,7 @@ export function LandingPage() {
         )}
       </section>
 
-      <section className="border-y border-border bg-gradient-to-br from-fuchsia-50 via-white to-cyan-50">
+      <section className="border-y border-border bg-gradient-to-br from-muted via-card to-accent-rose">
         <div className="site-container py-12 sm:py-16">
           <div className="mb-5">
             <h2 className="text-[1.65rem] font-semibold tracking-tight">
@@ -164,7 +164,7 @@ export function LandingPage() {
           <dl className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
               <dt className="flex items-center gap-2 font-semibold">
-                <span className="grid size-8 place-items-center rounded-xl bg-violet-100 text-primary">
+                <span className="grid size-8 place-items-center rounded-xl bg-muted text-primary">
                   1
                 </span>
                 Founders publish a profile
@@ -176,7 +176,7 @@ export function LandingPage() {
             </div>
             <div>
               <dt className="flex items-center gap-2 font-semibold">
-                <span className="grid size-8 place-items-center rounded-xl bg-cyan-100 text-cyan-800">
+                <span className="grid size-8 place-items-center rounded-xl bg-accent-rose text-deep">
                   2
                 </span>
                 People find relevant teams
@@ -193,7 +193,7 @@ export function LandingPage() {
             Read how it works <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </div>
-        <div className="rounded-2xl border border-fuchsia-100 bg-gradient-to-br from-fuchsia-50 to-violet-100 p-6 sm:p-7">
+        <div className="rounded-2xl border border-border bg-gradient-to-br from-accent-rose to-muted p-6 sm:p-7">
           <FileText size={23} className="text-primary" aria-hidden="true" />
           <h2 className="mt-3 text-xl font-semibold">Ask This Startup</h2>
           <p className="mt-2 text-sm leading-6 text-charcoal">
@@ -208,7 +208,7 @@ export function LandingPage() {
           </Link>
         </div>
       </section>
-      <section className="relative overflow-hidden bg-gradient-to-br from-deep via-[#312e81] to-[#6d28d9] py-12 text-white sm:py-16">
+      <section className="relative overflow-hidden bg-gradient-to-br from-deep via-primary-hover to-secondary py-12 text-white sm:py-16">
         <div className="site-container flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
           <div>
             <p className="text-xs font-bold uppercase tracking-[.18em] text-fuchsia-200">

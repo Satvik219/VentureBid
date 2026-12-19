@@ -17,12 +17,29 @@ const links = [
   ['How It Works', '/how-it-works'],
 ];
 
+function IconLink({ to, label, className = '', children }) {
+  return (
+    <Button variant="outline" asChild className={`group relative !px-2.5 ${className}`}>
+      <Link to={to} aria-label={label}>
+        {children}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none invisible absolute left-1/2 top-full z-10 mt-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-charcoal px-2 py-1 text-xs text-white opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+        >
+          {label}
+        </span>
+      </Link>
+    </Button>
+  );
+}
+
 export function Navbar() {
   const { user } = useAuth();
   const location = useLocation();
   const [openFor, setOpenFor] = useState(null);
   const trigger = useRef(null);
   const open = openFor === location.key;
+  const currentPage = (to) => location.pathname === to;
 
   useEffect(() => {
     if (!open) return;
@@ -49,31 +66,33 @@ export function Navbar() {
               <Link
                 key={label}
                 to={to}
-                aria-current={location.pathname + location.hash === to ? 'page' : undefined}
-                className={`nav-link whitespace-nowrap text-sm hover:text-primary aria-[current=page]:text-primary ${to === '/auctions' ? 'font-bold text-primary' : 'font-medium text-charcoal'}`}
+                aria-current={currentPage(to) ? 'page' : undefined}
+                className="nav-link whitespace-nowrap text-sm font-medium text-charcoal hover:text-primary aria-[current=page]:text-primary"
               >
-                {label}
+                {to === '/auctions' && !currentPage(to) ? (
+                  <span className="live-auctions-highlight font-semibold">{label}</span>
+                ) : (
+                  label
+                )}
               </Link>
             ))}
           </nav>
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <Button variant="outline" asChild className="hidden !px-2.5 sm:inline-flex">
-              <Link to="/explore#startup-search" aria-label="Search startups">
-                <Search size={17} aria-hidden="true" />
-              </Link>
-            </Button>
+            <IconLink
+              to="/explore#startup-search"
+              label="Search startups"
+              className="hidden sm:inline-flex"
+            >
+              <Search size={17} aria-hidden="true" />
+            </IconLink>
             {user && (
               <div className="hidden gap-1.5 xl:flex">
-                <Button variant="outline" asChild className="!px-2.5">
-                  <Link to="/dashboard#watchlist" aria-label="Watchlist">
-                    <Bookmark size={16} aria-hidden="true" />
-                  </Link>
-                </Button>
-                <Button variant="outline" asChild className="!px-2.5">
-                  <Link to="/dashboard#notifications" aria-label="Notifications">
-                    <Bell size={17} aria-hidden="true" />
-                  </Link>
-                </Button>
+                <IconLink to="/dashboard#watchlist" label="Watchlist">
+                  <Bookmark size={16} aria-hidden="true" />
+                </IconLink>
+                <IconLink to="/dashboard#notifications" label="Notifications">
+                  <Bell size={17} aria-hidden="true" />
+                </IconLink>
               </div>
             )}
             <Button asChild variant="primary" className="hidden md:inline-flex">
@@ -125,9 +144,14 @@ export function Navbar() {
               <Link
                 key={label}
                 to={to}
-                className="rounded-md px-3 py-2.5 text-sm font-medium hover:bg-muted"
+                aria-current={currentPage(to) ? 'page' : undefined}
+                className="rounded-md px-3 py-2.5 text-sm font-medium hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:text-primary"
               >
-                {label}
+                {to === '/auctions' && !currentPage(to) ? (
+                  <span className="live-auctions-highlight font-semibold">{label}</span>
+                ) : (
+                  label
+                )}
               </Link>
             ))}
             <Link to="/explore#startup-search" className="px-3 py-2.5 text-sm font-medium">

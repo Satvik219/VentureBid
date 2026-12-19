@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import { fileURLToPath } from 'node:url';
 import { API_PREFIX, CSRF_HEADER } from './constants/security.js';
 import { createAuthController } from './controllers/auth.js';
 import { createUserController } from './controllers/users.js';
@@ -35,6 +36,7 @@ import { createProposalService } from './services/campaigns/proposals.js';
 import { createAcquisitionService } from './services/campaigns/acquisitions.js';
 import { createMarketplaceOfferService } from './services/campaigns/marketplace-offers.js';
 import { demoArtwork } from './services/demo/artwork.js';
+import { photoDemoCatalog } from './services/demo/catalog.js';
 import { dataRoomRoutes } from './routes/data-rooms.js';
 import { createStartupChat } from './services/data-room/chat.js';
 import { createDataRoom } from './services/data-room/data-room.js';
@@ -108,6 +110,14 @@ export function createApp({
   app.use(API_PREFIX, express.json({ limit: '32kb' }));
   if (env.NODE_ENV !== 'production')
     app.get(`${API_PREFIX}/demo-assets/:slug/:kind`, (req, res, next) => {
+      const photo =
+        req.params.kind === 'cover' &&
+        photoDemoCatalog.find(({ slug }) => slug === req.params.slug)?.photoCover;
+      if (photo) {
+        return res.sendFile(
+          fileURLToPath(new URL(`./services/demo/photos/${photo}`, import.meta.url)),
+        );
+      }
       const artwork = demoArtwork(req.params.slug, req.params.kind);
       if (!artwork) return next();
       res.type('image/svg+xml').send(artwork);

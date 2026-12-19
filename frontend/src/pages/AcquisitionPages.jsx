@@ -33,6 +33,7 @@ export function AcquisitionAuctionPanel({
   participants,
   onDeadline,
   result,
+  dataRoom,
 }) {
   const { request, status } = useAuth();
   const bidsResource = useResource(
@@ -210,336 +211,341 @@ export function AcquisitionAuctionPanel({
       : `Reserve ${formatPaise(details.reservePricePaise)} · ${details.reserveMet ? 'met' : 'not met'}`;
 
   return (
-    <div className={`grid items-start gap-6 ${room ? 'lg:grid-cols-[1fr_1fr]' : ''}`}>
-      <section className={`card ${room && active && !owner ? 'lg:row-span-2' : ''}`}>
-        <div className="flex items-center gap-2">
-          <Gavel size={20} className="text-primary" />
-          <h2 className="text-xl font-semibold">Auction details</h2>
-        </div>
-        <div className="mt-4 rounded-xl border border-border bg-white p-4">
-          <h3 className="text-sm font-semibold">Startup overview</h3>
-          <p className="mt-1 text-sm font-medium text-deep">{campaign.startup?.name}</p>
-          {room && campaign.startup && (
-            <>
-              <div className="mt-2 flex items-center gap-2">
-                <StartupLogo startup={campaign.startup} className="size-10" />
-                <span className="text-sm">{campaign.startup.owner?.name}</span>
-              </div>
-              {campaign.startup.images?.find(({ kind }) => kind === 'COVER')?.url && (
-                <img
-                  className="mt-3 h-32 w-full rounded-lg object-cover"
-                  src={campaign.startup.images.find(({ kind }) => kind === 'COVER').url}
-                  alt=""
-                />
-              )}
-              <dl className="mt-3 grid gap-2 text-sm">
-                {[
-                  ['Problem', campaign.startup.problem],
-                  ['Solution', campaign.startup.solution],
-                  ['Business model', campaign.startup.businessModel],
-                  ['Technology', campaign.startup.techStack?.join(', ')],
-                  ['Founder', campaign.startup.founderInfo],
-                ]
-                  .filter(([, value]) => value)
-                  .map(([label, value]) => (
-                    <div key={label}>
-                      <dt className="font-semibold">{label}</dt>
-                      <dd>{value}</dd>
-                    </div>
-                  ))}
-              </dl>
-              <Link
-                to={`/startups/${campaign.startup.id}`}
-                className="text-link mt-2 inline-block text-sm"
-              >
-                View full startup profile
-              </Link>
-            </>
-          )}
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            {campaign.startup?.tagline || 'Existing product offered by its startup owner.'}
-          </p>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {[
-              campaign.startup?.industry,
-              campaign.startup?.stage?.replaceAll('_', ' ').toLowerCase(),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        </div>
-        {room && (
-          <p className="mt-3 text-sm font-semibold">
-            {participants ?? 0} watching
-            {result?.bidCount != null ? ` · ${result.bidCount} accepted bids` : ''}
-          </p>
-        )}
-        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-          <AuctionFact label="Starting price" value={formatPaise(details.startingPricePaise)} />
-          <AuctionFact label="Current highest bid" value={formatPaise(currentBid)} />
-          <AuctionFact label="Minimum next bid" value={formatPaise(minimumNext)} />
-          <AuctionFact
-            label="Minimum increment"
-            value={formatPaise(details.minimumBidIncrementPaise)}
-          />
-          <AuctionFact label="Reserve" value={reserveLabel} />
-          <AuctionFact
-            label="Auction clock"
-            value={
-              active
-                ? `${Math.floor(totalSeconds / 86400)}d ${Math.floor((totalSeconds % 86400) / 3600)}h ${Math.floor((totalSeconds % 3600) / 60)}m ${totalSeconds % 60}s`
-                : campaign.status.toLowerCase()
-            }
-          />
-        </dl>
-        {details.assetsIncluded?.length > 0 && (
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <AssetList title="Assets included" items={details.assetsIncluded} />
-            <AssetList title="Assets excluded" items={details.assetsExcluded} />
-          </div>
-        )}
-        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-          <AuctionFact label="Seller-reported rights" value={details.sellerOwnershipRights} />
-          <AuctionFact label="Software licensing" value={details.licenseInformation} />
-          <AuctionFact
-            label="Source code"
-            value={details.sourceCodeAvailability?.replaceAll('_', ' ').toLowerCase()}
-          />
-          <AuctionFact label="Business model" value={details.businessModel} />
-          <AuctionFact label="Market research" value={details.marketResearch} />
-          <AuctionFact label="Transfer conditions" value={details.transferConditions} />
-        </dl>
-        {campaign.startup?.images?.filter((image) => image.kind === 'SCREENSHOT').length > 0 && (
-          <div className="mt-5">
-            <h3 className="text-sm font-semibold">Product screenshots</h3>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {campaign.startup.images
-                .filter((image) => image.kind === 'SCREENSHOT')
-                .map((image) => (
-                  <img
-                    key={image.id}
-                    src={image.url}
-                    alt={`${campaign.startup.name} product screenshot`}
-                    className="aspect-video w-full rounded-xl border border-border object-cover"
-                    loading="lazy"
-                  />
-                ))}
-            </div>
-          </div>
-        )}
-        <div className="mt-4 flex flex-wrap gap-3 text-sm">
-          {details.demoUrl && (
-            <a className="text-link" href={details.demoUrl} target="_blank" rel="noreferrer">
-              Open working demo
-            </a>
-          )}
-          {details.technicalDocumentationUrl && (
-            <a
-              className="text-link"
-              href={details.technicalDocumentationUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Technical documentation
-            </a>
-          )}
-        </div>
-        <div className="mt-5 flex items-start gap-2 rounded-xl bg-violet-50 p-3 text-xs leading-5 text-deep">
-          <ShieldCheck size={17} className="mt-0.5 shrink-0" />
-          <p>
-            The seller reports these rights and assets; VentureBid does not independently verify
-            ownership. Do not list stolen code, employer-owned confidential work, or assets you
-            cannot transfer.
-          </p>
-        </div>
-      </section>
-
-      {['SELECTED', 'NO_DEAL', 'CANCELLED'].includes(campaign.status) && (
+    <div
+      className={`grid items-start gap-6 ${room ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''}`}
+    >
+      <div className="grid min-w-0 gap-5">
         <section className="card">
-          <h2 className="text-xl font-semibold">Final auction result</h2>
-          <p className="mt-2 text-sm leading-6 text-charcoal">
-            {campaign.status === 'SELECTED'
-              ? 'A prospective acquisition buyer was selected because the reserve was met. Any transfer still requires due diligence and formal agreements.'
-              : campaign.status === 'NO_DEAL'
-                ? result?.outcome === 'NO_BIDS'
-                  ? 'The auction closed without any accepted bids.'
-                  : 'The auction closed below the seller’s reserve.'
-                : 'The seller cancelled this auction before bidding began.'}
-          </p>
-          {result?.prospectiveBuyer && (
-            <p className="mt-2 text-sm font-semibold">
-              Prospective buyer: {result.prospectiveBuyer}
+          <div className="flex items-center gap-2">
+            <Gavel size={20} className="text-primary" />
+            <h2 className="text-xl font-semibold">Auction details</h2>
+          </div>
+          <div className="mt-4 rounded-xl border border-border bg-white p-4">
+            <h3 className="text-sm font-semibold">Startup overview</h3>
+            <p className="mt-1 text-sm font-medium text-deep">{campaign.startup?.name}</p>
+            {room && campaign.startup && (
+              <>
+                <div className="mt-2 flex items-center gap-2">
+                  <StartupLogo startup={campaign.startup} className="size-10" />
+                  <span className="text-sm">{campaign.startup.owner?.name}</span>
+                </div>
+                {campaign.startup.images?.find(({ kind }) => kind === 'COVER')?.url && (
+                  <img
+                    className="mt-3 h-32 w-full rounded-lg object-cover"
+                    src={campaign.startup.images.find(({ kind }) => kind === 'COVER').url}
+                    alt=""
+                  />
+                )}
+                <dl className="mt-3 grid gap-2 text-sm">
+                  {[
+                    ['Problem', campaign.startup.problem],
+                    ['Solution', campaign.startup.solution],
+                    ['Business model', campaign.startup.businessModel],
+                    ['Technology', campaign.startup.techStack?.join(', ')],
+                    ['Founder', campaign.startup.founderInfo],
+                  ]
+                    .filter(([, value]) => value)
+                    .map(([label, value]) => (
+                      <div key={label}>
+                        <dt className="font-semibold">{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                </dl>
+                <Link
+                  to={`/startups/${campaign.startup.id}`}
+                  className="text-link mt-2 inline-block text-sm"
+                >
+                  View full startup profile
+                </Link>
+              </>
+            )}
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              {campaign.startup?.tagline || 'Existing product offered by its startup owner.'}
             </p>
-          )}
-        </section>
-      )}
-
-      <section
-        className={`card ${room && active && !owner ? 'lg:col-start-2 lg:row-start-2' : ''}`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-semibold">Live bidding history</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Only committed bids appear here. Bidder names and automatic maximums stay private.
+            <p className="mt-2 text-xs text-muted-foreground">
+              {[
+                campaign.startup?.industry,
+                campaign.startup?.stage?.replaceAll('_', ' ').toLowerCase(),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
           </div>
-          {bidsResource.loading && (
-            <span className="text-xs text-muted-foreground">Refreshing…</span>
+          {room && (
+            <p className="mt-3 text-sm font-semibold">
+              {participants ?? 0} watching
+              {result?.bidCount != null ? ` · ${result.bidCount} accepted bids` : ''}
+            </p>
           )}
-        </div>
-        {bidsResource.error ? (
-          <ErrorState
-            message="Bid history is temporarily unavailable."
-            retry={bidsResource.retry}
-          />
-        ) : bidsResource.data?.bids.length ? (
-          <ol className="mt-4 divide-y divide-border">
-            {[...bidsResource.data.bids].reverse().map((bid) => (
-              <li
-                key={bid.sequence}
-                className="flex items-center justify-between gap-3 py-3 text-sm"
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            <AuctionFact label="Starting price" value={formatPaise(details.startingPricePaise)} />
+            <AuctionFact label="Current highest bid" value={formatPaise(currentBid)} />
+            <AuctionFact label="Minimum next bid" value={formatPaise(minimumNext)} />
+            <AuctionFact
+              label="Minimum increment"
+              value={formatPaise(details.minimumBidIncrementPaise)}
+            />
+            <AuctionFact label="Reserve" value={reserveLabel} />
+            <AuctionFact
+              label="Auction clock"
+              value={
+                active
+                  ? `${Math.floor(totalSeconds / 86400)}d ${Math.floor((totalSeconds % 86400) / 3600)}h ${Math.floor((totalSeconds % 3600) / 60)}m ${totalSeconds % 60}s`
+                  : campaign.status.toLowerCase()
+              }
+            />
+          </dl>
+          {details.assetsIncluded?.length > 0 && (
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <AssetList title="Assets included" items={details.assetsIncluded} />
+              <AssetList title="Assets excluded" items={details.assetsExcluded} />
+            </div>
+          )}
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            <AuctionFact label="Seller-reported rights" value={details.sellerOwnershipRights} />
+            <AuctionFact label="Software licensing" value={details.licenseInformation} />
+            <AuctionFact
+              label="Source code"
+              value={details.sourceCodeAvailability?.replaceAll('_', ' ').toLowerCase()}
+            />
+            <AuctionFact label="Business model" value={details.businessModel} />
+            <AuctionFact label="Market research" value={details.marketResearch} />
+            <AuctionFact label="Transfer conditions" value={details.transferConditions} />
+          </dl>
+          {campaign.startup?.images?.filter((image) => image.kind === 'SCREENSHOT').length > 0 && (
+            <div className="mt-5">
+              <h3 className="text-sm font-semibold">Product screenshots</h3>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {campaign.startup.images
+                  .filter((image) => image.kind === 'SCREENSHOT')
+                  .map((image) => (
+                    <img
+                      key={image.id}
+                      src={image.url}
+                      alt={`${campaign.startup.name} product screenshot`}
+                      className="aspect-video w-full rounded-xl border border-border object-cover"
+                      loading="lazy"
+                    />
+                  ))}
+              </div>
+            </div>
+          )}
+          <div className="mt-4 flex flex-wrap gap-3 text-sm">
+            {details.demoUrl && (
+              <a className="text-link" href={details.demoUrl} target="_blank" rel="noreferrer">
+                Open working demo
+              </a>
+            )}
+            {details.technicalDocumentationUrl && (
+              <a
+                className="text-link"
+                href={details.technicalDocumentationUrl}
+                target="_blank"
+                rel="noreferrer"
               >
-                <span>
-                  {bid.bidder}
-                  {bid.isLeading ? ' · current leader' : ''}
-                  <span className="ml-2 rounded-full bg-background px-2 py-1 text-[10px] font-semibold uppercase text-muted-foreground">
-                    {bid.source === 'PROXY' ? 'Automatic' : 'Manual'}
-                  </span>
-                  <time
-                    className="mt-1 block text-xs text-muted-foreground"
-                    dateTime={bid.createdAt}
-                  >
-                    {new Date(bid.createdAt).toLocaleString()}
-                  </time>
-                </span>
-                <span className="font-semibold">{formatPaise(bid.amountPaise)}</span>
-              </li>
-            ))}
-          </ol>
-        ) : !bidsResource.loading ? (
-          <p className="mt-4 text-sm text-muted-foreground">
-            No bids yet. The first accepted bid can meet the starting price.
-          </p>
-        ) : (
-          <LoadingSkeleton count={1} />
-        )}
-      </section>
+                Technical documentation
+              </a>
+            )}
+          </div>
+          <div className="mt-5 flex items-start gap-2 rounded-xl bg-violet-50 p-3 text-xs leading-5 text-deep">
+            <ShieldCheck size={17} className="mt-0.5 shrink-0" />
+            <p>
+              The seller reports these rights and assets; VentureBid does not independently verify
+              ownership. Do not list stolen code, employer-owned confidential work, or assets you
+              cannot transfer.
+            </p>
+          </div>
+        </section>
 
-      {!owner && (
-        <section className={`card ${room && active ? 'lg:col-start-2 lg:row-start-1' : ''}`}>
-          <h2 className="text-xl font-semibold">Place a bid</h2>
-          {status === 'authenticated' && active && leading && (
-            <p className="mt-1 text-sm font-semibold text-emerald-700">
-              You’re leading this auction.
+        {['SELECTED', 'NO_DEAL', 'CANCELLED'].includes(campaign.status) && (
+          <section className="card">
+            <h2 className="text-xl font-semibold">Final auction result</h2>
+            <p className="mt-2 text-sm leading-6 text-charcoal">
+              {campaign.status === 'SELECTED'
+                ? 'A prospective acquisition buyer was selected because the reserve was met. Any transfer still requires due diligence and formal agreements.'
+                : campaign.status === 'NO_DEAL'
+                  ? result?.outcome === 'NO_BIDS'
+                    ? 'The auction closed without any accepted bids.'
+                    : 'The auction closed below the seller’s reserve.'
+                  : 'The seller cancelled this auction before bidding began.'}
             </p>
-          )}
-          {active && (
-            <p className="mt-2 text-sm">
-              Current bid{' '}
-              {details.hasHighestBid || bidsResource.data?.bids.length
-                ? formatPaise(currentBid)
-                : '—'}{' '}
-              · Next minimum {formatPaise(minimumNext)}
-            </p>
-          )}
-          {status !== 'authenticated' ? (
-            <p className="mt-3 text-sm text-muted-foreground">
-              Sign in to place a bid.{' '}
-              <Link className="text-link" to="/login">
-                Sign in
-              </Link>
-            </p>
-          ) : !active ? (
-            <p className="mt-3 text-sm text-muted-foreground">This auction is not open for bids.</p>
-          ) : (
-            <>
-              <form onSubmit={submit} className="mt-4 flex flex-wrap gap-2">
-                <label className="min-w-[12rem] flex-1">
-                  <span className="sr-only">Bid amount in rupees</span>
-                  <input
-                    name="bid"
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="Amount in ₹"
-                    className="field"
-                    required
-                  />
-                </label>
-                <Button variant="solid" type="submit" disabled={pending}>
-                  Place Manual Bid
-                </Button>
-              </form>
-              <div className="mt-5 border-t border-border pt-5">
-                <div className="flex items-center gap-2">
-                  <LockKeyhole size={16} className="text-primary" />
-                  <h3 className="font-semibold">Automatic bidding</h3>
-                </div>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Set a private maximum. The auction raises your public bid only enough to compete,
-                  without exceeding it.
-                </p>
-                <form onSubmit={saveProxy} className="mt-3 flex flex-wrap gap-2">
+            {result?.prospectiveBuyer && (
+              <p className="mt-2 text-sm font-semibold">
+                Prospective buyer: {result.prospectiveBuyer}
+              </p>
+            )}
+          </section>
+        )}
+      </div>
+      <div className="grid min-w-0 gap-5">
+        {!owner && (
+          <section className="card">
+            <h2 className="text-xl font-semibold">Place a bid</h2>
+            {status === 'authenticated' && active && leading && (
+              <p className="mt-1 text-sm font-semibold text-emerald-700">
+                You’re leading this auction.
+              </p>
+            )}
+            {active && (
+              <p className="mt-2 text-sm">
+                Current bid{' '}
+                {details.hasHighestBid || bidsResource.data?.bids.length
+                  ? formatPaise(currentBid)
+                  : '—'}{' '}
+                · Next minimum {formatPaise(minimumNext)}
+              </p>
+            )}
+            {status !== 'authenticated' ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Sign in to place a bid.{' '}
+                <Link className="text-link" to="/login">
+                  Sign in
+                </Link>
+              </p>
+            ) : !active ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                This auction is not open for bids.
+              </p>
+            ) : (
+              <>
+                <form onSubmit={submit} className="mt-4 flex flex-wrap gap-2">
                   <label className="min-w-[12rem] flex-1">
-                    <span className="sr-only">Private maximum amount in rupees</span>
+                    <span className="sr-only">Bid amount in rupees</span>
                     <input
-                      key={proxy?.maximumPaise ?? 'empty'}
-                      name="maximum"
+                      name="bid"
                       type="text"
                       inputMode="decimal"
-                      defaultValue={rupees(proxy?.maximumPaise)}
-                      placeholder="Private maximum in ₹"
+                      placeholder="Amount in ₹"
                       className="field"
                       required
                     />
                   </label>
-                  <label className="min-w-[10rem] flex-1">
-                    <span className="sr-only">Automatic increment in rupees</span>
-                    <input
-                      key={proxy?.incrementPaise ?? details.minimumBidIncrementPaise}
-                      name="increment"
-                      inputMode="decimal"
-                      defaultValue={rupees(
-                        proxy?.incrementPaise ?? details.minimumBidIncrementPaise,
-                      )}
-                      placeholder="Automatic increment in ₹"
-                      className="field"
-                      required
-                    />
-                  </label>
-                  <Button variant="primary" type="submit" disabled={pending || proxyLoading}>
-                    {proxy?.active ? 'Update automatic bidding' : 'Enable automatic bidding'}
+                  <Button variant="solid" type="submit" disabled={pending}>
+                    Place Manual Bid
                   </Button>
                 </form>
-                {proxy?.active && (
-                  <div className="mt-2 flex items-center justify-between gap-3 text-xs">
-                    <span className="text-muted-foreground">
-                      Your current private maximum: {formatPaise(proxy.maximumPaise)}
-                      {proxy.isLeading
-                        ? ' · You’re leading'
-                        : proxy.limitReached
-                          ? ' · Limit reached'
-                          : ''}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={cancelProxy}
-                      disabled={pending}
-                      className="rounded-lg border border-violet-200 bg-white px-3 py-2 font-semibold text-deep hover:bg-violet-50"
-                    >
-                      Cancel automatic bidding
-                    </button>
+                <div className="mt-5 border-t border-border pt-5">
+                  <div className="flex items-center gap-2">
+                    <LockKeyhole size={16} className="text-primary" />
+                    <h3 className="font-semibold">Automatic bidding</h3>
                   </div>
-                )}
-              </div>
-            </>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    Set a private maximum. The auction raises your public bid only enough to
+                    compete, without exceeding it.
+                  </p>
+                  <form onSubmit={saveProxy} className="mt-3 flex flex-wrap gap-2">
+                    <label className="min-w-[12rem] flex-1">
+                      <span className="sr-only">Private maximum amount in rupees</span>
+                      <input
+                        key={proxy?.maximumPaise ?? 'empty'}
+                        name="maximum"
+                        type="text"
+                        inputMode="decimal"
+                        defaultValue={rupees(proxy?.maximumPaise)}
+                        placeholder="Private maximum in ₹"
+                        className="field"
+                        required
+                      />
+                    </label>
+                    <label className="min-w-[10rem] flex-1">
+                      <span className="sr-only">Automatic increment in rupees</span>
+                      <input
+                        key={proxy?.incrementPaise ?? details.minimumBidIncrementPaise}
+                        name="increment"
+                        inputMode="decimal"
+                        defaultValue={rupees(
+                          proxy?.incrementPaise ?? details.minimumBidIncrementPaise,
+                        )}
+                        placeholder="Automatic increment in ₹"
+                        className="field"
+                        required
+                      />
+                    </label>
+                    <Button variant="primary" type="submit" disabled={pending || proxyLoading}>
+                      {proxy?.active ? 'Update automatic bidding' : 'Enable automatic bidding'}
+                    </Button>
+                  </form>
+                  {proxy?.active && (
+                    <div className="mt-2 flex items-center justify-between gap-3 text-xs">
+                      <span className="text-muted-foreground">
+                        Your current private maximum: {formatPaise(proxy.maximumPaise)}
+                        {proxy.isLeading
+                          ? ' · You’re leading'
+                          : proxy.limitReached
+                            ? ' · Limit reached'
+                            : ''}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={cancelProxy}
+                        disabled={pending}
+                        className="rounded-lg border border-violet-200 bg-white px-3 py-2 font-semibold text-deep hover:bg-violet-50"
+                      >
+                        Cancel automatic bidding
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+            <p className="mt-4 text-xs leading-5 text-muted-foreground">
+              Acquisition is simulated. A selected prospective buyer must complete independent due
+              diligence and formal agreements. No money or asset changes hands here.
+            </p>
+          </section>
+        )}
+        {dataRoom}
+        <section className="card">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold">Live bidding history</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Only committed bids appear here. Bidder names and automatic maximums stay private.
+              </p>
+            </div>
+            {bidsResource.loading && (
+              <span className="text-xs text-muted-foreground">Refreshing…</span>
+            )}
+          </div>
+          {bidsResource.error ? (
+            <ErrorState
+              message="Bid history is temporarily unavailable."
+              retry={bidsResource.retry}
+            />
+          ) : bidsResource.data?.bids.length ? (
+            <ol className="mt-4 divide-y divide-border">
+              {[...bidsResource.data.bids].reverse().map((bid) => (
+                <li
+                  key={bid.sequence}
+                  className="flex items-center justify-between gap-3 py-3 text-sm"
+                >
+                  <span>
+                    {bid.bidder}
+                    {bid.isLeading ? ' · current leader' : ''}
+                    <span className="ml-2 rounded-full bg-background px-2 py-1 text-[10px] font-semibold uppercase text-muted-foreground">
+                      {bid.source === 'PROXY' ? 'Automatic' : 'Manual'}
+                    </span>
+                    <time
+                      className="mt-1 block text-xs text-muted-foreground"
+                      dateTime={bid.createdAt}
+                    >
+                      {new Date(bid.createdAt).toLocaleString()}
+                    </time>
+                  </span>
+                  <span className="font-semibold">{formatPaise(bid.amountPaise)}</span>
+                </li>
+              ))}
+            </ol>
+          ) : !bidsResource.loading ? (
+            <p className="mt-4 text-sm text-muted-foreground">
+              No bids yet. The first accepted bid can meet the starting price.
+            </p>
+          ) : (
+            <LoadingSkeleton count={1} />
           )}
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">
-            Acquisition is simulated. A selected prospective buyer must complete independent due
-            diligence and formal agreements. No money or asset changes hands here.
-          </p>
         </section>
-      )}
+      </div>
     </div>
   );
 }

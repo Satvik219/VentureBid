@@ -1,12 +1,13 @@
 // Seed IDs aur synthetic owner dono verify hote hain; unrelated listings untouched rehti hain.
 import { createHash } from 'node:crypto';
+import { access } from 'node:fs/promises';
 import { v2 as cloudinary } from 'cloudinary';
 import sharp from 'sharp';
 import { loadEnv } from '../config/env.js';
 import { createDatabase } from '../config/infrastructure.js';
 import { createStartupStorage } from '../services/profile/cloudinary.js';
 import { demoArtwork } from '../services/demo/artwork.js';
-import { demoAssetKinds, demoCatalog } from '../services/demo/catalog.js';
+import { demoAssetKinds, demoCatalog, photoDemoCatalog } from '../services/demo/catalog.js';
 
 const env = loadEnv();
 if (env.NODE_ENV === 'production')
@@ -18,6 +19,8 @@ const legacyIds = ['110', '111', '112'].map(
   (suffix) => '63aa7556-978d-4c18-ac50-0b87fd86d' + suffix,
 );
 const configured = Boolean(env.CLOUDINARY_CLOUD_NAME);
+const photosOnly = process.argv.includes('--photos-only');
+const entries = photosOnly ? photoDemoCatalog : demoCatalog;
 const day = 24 * 60 * 60 * 1000;
 const creds = {
   cloud_name: env.CLOUDINARY_CLOUD_NAME,
@@ -95,6 +98,7 @@ function details(entry, now) {
         },
       },
     };
+  const openMarket = entry.sellingMode === 'OPEN_MARKETPLACE';
   return {
     acquisitionDetails: {
       create: {
@@ -106,15 +110,45 @@ function details(entry, now) {
         businessModel: entry.businessModel,
         marketResearch: 'Synthetic diligence notes only.',
         transferConditions: entry.openForPractice
-          ? 'Practice bids use simulated amounts. No sale, payment or transfer takes place.'
+          ? 'Practice submissions use simulated amounts. No sale, payment or transfer takes place.'
           : 'Read-only demonstration. No sale or transfer takes place.',
         sellerDeclarationAcceptedAt: now,
-        startingPricePaise: amount,
-        currentBidPaise: amount,
-        reservePricePaise: amount,
-        minimumBidIncrementPaise: 500000n,
+        startingPricePaise: openMarket ? null : amount,
+        currentBidPaise: openMarket ? null : amount,
+        reservePricePaise: openMarket ? null : amount,
+        minimumBidIncrementPaise: openMarket ? null : 500000n,
       },
     },
+  };
+}
+
+function campaignWindow(entry, now) {
+  const startsAt = new Date(now.getTime() - (entry.openForPractice ? 60_000 : 30 * day));
+  if (entry.sellingMode === 'OPEN_MARKETPLACE') {
+    const expectedPricePaise = BigInt(entry.terms) * 100n;
+    return {
+      startsAt,
+      endsAt: null,
+      sellingMode: entry.sellingMode,
+      expectedPricePaise,
+      expectedPricePublic: true,
+      minimumOfferPaise: (expectedPricePaise * 8n) / 10n,
+      offerVisibility: 'PRIVATE',
+    };
+  }
+  if (entry.sellingMode === 'LIVE_NOW') {
+    const endsAt = new Date(startsAt);
+    endsAt.setUTCFullYear(endsAt.getUTCFullYear() + 2);
+    return {
+      startsAt,
+      endsAt,
+      sellingMode: entry.sellingMode,
+      auctionDurationMinutes: (endsAt - startsAt) / 60_000,
+    };
+  }
+  return {
+    startsAt,
+    endsAt: new Date(now.getTime() + (entry.openForPractice ? 30 * day : -day)),
   };
 }
 
@@ -131,8 +165,29 @@ try {
   if (owner.passwordHash || owner.googleSubject !== 'local-marketplace-demo')
     throw new Error('Demo owner identity did not match the seed.');
   const prepared = [];
-  for (const entry of demoCatalog) {
-    const images = await Promise.all(demoAssetKinds.map((kind) => asset(entry.slug, kind)));
+  for (const entry of entries) {
+    if (entry.photoCover) {
+      await access(new URL(`../services/demo/photos/${entry.photoCover}`, import.meta.url));
+      prepared.push({
+        entry,
+        images: [
+          {
+            kind: 'COVER',
+            position: 0,
+            publicId: `demo-local/${entry.slug}/cover`,
+            secureUrl: null,
+          },
+        ],
+      });
+      continue;
+    }
+    const images = await Promise.all(
+      demoAssetKinds.map(async (kind, index) => ({
+        kind: index === 0 ? 'LOGO' : index === 1 ? 'COVER' : 'SCREENSHOT',
+        position: index < 2 ? 0 : index - 2,
+        ...(await asset(entry.slug, kind)),
+      })),
+    );
     prepared.push({ entry, images });
   }
   const removed = await database.$transaction(
@@ -153,7 +208,11 @@ try {
           stage: entry.stage,
           problem: entry.problem,
           solution: entry.solution,
-          description: entry.solution + ' The screens and business assumptions are fictional.',
+          description:
+            entry.solution +
+            (entry.photoCover
+              ? ' This is a fictional startup. The cover photo is illustrative.'
+              : ' The screens and business assumptions are fictional.'),
           businessModel: entry.businessModel,
           targetCustomers: entry.customers,
           techStack: entry.techStack,
@@ -167,9 +226,7 @@ try {
           create: { ...fields, id, ownerId: owner.id, publishedAt: now },
           update: fields,
         });
-        for (const [index, record] of images.entries()) {
-          const kind = index === 0 ? 'LOGO' : index === 1 ? 'COVER' : 'SCREENSHOT';
-          const position = index < 2 ? 0 : index - 2;
+        for (const { kind, position, ...record } of images) {
           await tx.startupImage.upsert({
             where: { startupId_kind_position: { startupId: id, kind, position } },
             create: { startupId: id, kind, position, ...record },
@@ -192,16 +249,16 @@ try {
               type: entry.type,
               title: 'Demo · ' + entry.name,
               description: entry.openForPractice
-                ? `${entry.tagline} Open for practice ${entry.type === 'ACQUISITION' ? 'bids' : 'proposals'} using simulated terms.`
+                ? `${entry.tagline} Open for practice ${entry.sellingMode === 'OPEN_MARKETPLACE' ? 'offers' : entry.type === 'ACQUISITION' ? 'bids' : 'proposals'} using simulated terms.`
                 : `Fictional ${entry.type.toLowerCase()} example. Figures and terms are illustrative.`,
-              startsAt: new Date(now.getTime() - (entry.openForPractice ? 60_000 : 30 * day)),
-              endsAt: new Date(now.getTime() + (entry.openForPractice ? 30 * day : -day)),
+              ...campaignWindow(entry, now),
               status: entry.openForPractice ? 'ACTIVE' : 'CLOSED',
               visibility: 'PUBLIC',
               ...details(entry, now),
             },
           });
       }
+      if (photosOnly) return { count: 0 };
       return tx.startup.deleteMany({
         where: {
           id: { in: legacyIds },
@@ -215,8 +272,10 @@ try {
     { timeout: 30000 },
   );
   console.log(
-    `${demoCatalog.length} demo startups and campaigns seeded using ` +
-      (configured ? 'Cloudinary artwork.' : 'local fallback artwork.') +
+    `${entries.length} demo startups and campaigns seeded using ` +
+      (photosOnly
+        ? 'local photo covers.'
+        : 'local photos and ' + (configured ? 'Cloudinary artwork.' : 'local fallback artwork.')) +
       ' Legacy demos removed: ' +
       removed.count +
       '.',

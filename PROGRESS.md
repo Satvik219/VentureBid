@@ -246,3 +246,11 @@ Verification date: 19 December 2026.
 - Added the full local Docker profile and prepared GitHub Actions, Vercel and Render configuration. Docker verified Linux builds, database migrations, worker startup and Postgres and Redis persistence.
 - Local k6 checks completed 480 requests with zero unexpected errors. Development providers verified real Cloudinary images and private PDFs, five live Gemini RAG cases and SMTP authentication.
 - [Test report](TEST_REPORT.md) records the observed results and coverage gaps. [Security audit](docs/SECURITY_AUDIT.md) and [deployment guide](docs/DEPLOYMENT.md) cover the operational changes and hosted prerequisites.
+
+## Single-service Render Free deployment
+
+- Replaced the two Starter services in the Blueprint with one Free Docker web service. Prisma migrations run before the existing API, Socket.IO and BullMQ processes start. The worker retries three times after failure, then leaves the API operating on its own.
+- Verified with local Docker limited to 512 MiB and 0.1 CPU. The image applied all 16 migrations, passed liveness and readiness, and accepted a Socket.IO handshake. Observed memory samples were 325 MiB after the initial startup and 161 MiB after the wake test. These are snapshots from a synthetic workload.
+- Forced four worker exits. Three recoveries succeeded, and the API remained ready after retries were exhausted. An unexpected API exit stopped the service with code 1. Graceful shutdown with both processes exited with code 0. Also verified API-only startup and failure before API startup when migrations could not run.
+- Simulated a sleeping service with overdue records in a disposable PostgreSQL database. On restart, the worker activated one scheduled auction, closed another, and processed both outbox events. A hosted Render deployment and provider limits under real traffic remain unverified.
+- Lint, 25 unit tests, and 48 PostgreSQL and Redis integration tests passed.

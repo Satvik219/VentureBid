@@ -41,6 +41,74 @@ const startup = (
   ],
 });
 
+export const photoDemoCatalog = [
+  {
+    slug: 'docktrace',
+    name: 'DockTrace',
+    industry: 'COMMERCE',
+    stage: 'MVP',
+    sellingMode: 'LIVE_NOW',
+    terms: 240000,
+    tagline: 'Track dock appointments and handoffs at busy warehouses.',
+    problem:
+      'Mixed paper logs and spreadsheets leave small warehouses guessing which loads arrived and who handled them.',
+    solution: 'A shift board tracks arrivals, bay assignments and proof of handoff for each truck.',
+    businessModel: 'A monthly software subscription per warehouse.',
+    customers: 'Independent freight depots and regional warehouse operators.',
+  },
+  {
+    slug: 'voltcrew',
+    name: 'VoltCrew',
+    industry: 'CLIMATE',
+    stage: 'MVP',
+    sellingMode: 'LIVE_NOW',
+    terms: 290000,
+    tagline: 'Plan battery swaps and maintenance for electric cargo fleets.',
+    problem:
+      'Small electric fleets lose delivery time when they cannot see which batteries are ready or which bikes need service.',
+    solution:
+      'Depot staff track battery availability and queue maintenance against the next departure schedule.',
+    businessModel: 'A monthly fee per fleet depot.',
+    customers: 'Urban courier teams, campus fleets and electric-bike depots.',
+  },
+  {
+    slug: 'quietdesk',
+    name: 'QuietDesk',
+    industry: 'SOFTWARE',
+    stage: 'MVP',
+    sellingMode: 'OPEN_MARKETPLACE',
+    terms: 180000,
+    tagline: 'Manage bookings and room availability for independent coworking studios.',
+    problem:
+      'Double bookings and slow handoffs between shifts leave studio managers chasing multiple calendars.',
+    solution:
+      'A shared reservation board associates each room booking with access instructions and shift notes.',
+    businessModel: 'A subscription per coworking location.',
+    customers: 'Independent coworking studios and small flexible-office operators.',
+  },
+  {
+    slug: 'fieldkind',
+    name: 'FieldKind',
+    industry: 'AGRICULTURE',
+    stage: 'PROTOTYPE',
+    sellingMode: 'OPEN_MARKETPLACE',
+    terms: 225000,
+    tagline: 'Give greenhouse teams one place to plan irrigation and review field readings.',
+    problem:
+      'Irrigation decisions depend on readings that are often scattered across notebooks, sensors and handoffs.',
+    solution:
+      'A zone dashboard combines readings and watering records so growers can follow up on changes.',
+    businessModel: 'A subscription per greenhouse site.',
+    customers: 'Specialty growers and greenhouse cooperatives.',
+  },
+].map((entry) => ({
+  ...entry,
+  type: 'ACQUISITION',
+  openForPractice: true,
+  photoCover: entry.slug + '.webp',
+  techStack: ['React', 'Node.js', 'PostgreSQL'],
+}));
+
 export const demoCatalog = [
   startup(
     'queueless',
@@ -226,12 +294,14 @@ export const demoCatalog = [
     210000,
     true,
   ),
+  ...photoDemoCatalog,
 ];
 
 export const demoAssetKinds = ['logo', 'cover', 'screen-1', 'screen-2'];
 export const localDemoUrl = (publicId) => {
   const match = /^demo-local\/([a-z]+)\/(logo|cover|screen-[12])$/.exec(publicId);
-  return match && demoCatalog.some(({ slug }) => slug === match[1])
+  const entry = match && demoCatalog.find(({ slug }) => slug === match[1]);
+  return entry && (!entry.photoCover || match[2] === 'cover')
     ? '/api/v1/demo-assets/' + match[1] + '/' + match[2]
     : null;
 };

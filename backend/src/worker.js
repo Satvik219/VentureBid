@@ -15,6 +15,7 @@ const QUEUE_NAME = 'venturebid-maintenance';
 const JOB_NAME = 'purge-expired-sessions';
 const HOUR_MS = 60 * 60 * 1000;
 const env = loadEnv();
+const reconcileOnStart = process.env.VENTUREBID_RENDER_FREE === 'true';
 const database = createDatabase(env.DATABASE_URL);
 const connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const queue = new Queue(QUEUE_NAME, { connection });
@@ -86,9 +87,9 @@ try {
       },
     },
   );
-  await scheduleCampaignMaintenance(queue);
-  await documents.schedule();
-  console.log('VentureBid maintenance worker started');
+  if (!closing) await scheduleCampaignMaintenance(queue, { reconcileOnStart });
+  if (!closing) await documents.schedule({ reconcileOnStart });
+  if (!closing) console.log('VentureBid maintenance worker started');
 } catch {
   if (!closing) {
     console.error('Maintenance scheduler could not start');

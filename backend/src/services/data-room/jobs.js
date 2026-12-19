@@ -207,12 +207,25 @@ export function createDataRoomJobs({
       if (job.name === dataRoomJobs.remove) return remove(job);
       return reconcile();
     },
-    async schedule() {
+    async schedule({ reconcileOnStart = false } = {}) {
       await queue.upsertJobScheduler(
         dataRoomJobs.sweep,
         { every: 60_000 },
         { name: dataRoomJobs.sweep, opts: { removeOnComplete: true, removeOnFail: 10 } },
       );
+      if (reconcileOnStart) {
+        await queue.add(
+          dataRoomJobs.sweep,
+          {},
+          {
+            jobId: 'startup-' + dataRoomJobs.sweep,
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 2_000 },
+            removeOnComplete: true,
+            removeOnFail: true,
+          },
+        );
+      }
     },
   };
 }

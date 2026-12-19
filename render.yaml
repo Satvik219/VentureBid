@@ -2,34 +2,21 @@ services:
   - type: web
     name: venturebid-api
     runtime: docker
-    plan: starter
+    plan: free
     dockerfilePath: ./backend/Dockerfile
     autoDeployTrigger: 'off'
-    preDeployCommand: npm run db:deploy
     healthCheckPath: /api/v1/ready
     envVars:
       - fromGroup: venturebid-production
       - key: HOST
         value: 0.0.0.0
+      - key: VENTUREBID_RENDER_FREE
+        value: 'true'
+      - key: RENDER_RUN_WORKER
+        value: 'true'
       - key: DATABASE_URL
         sync: false
       - key: DIRECT_DATABASE_URL
-        sync: false
-      - key: REDIS_URL
-        sync: false
-      - key: CLIENT_ORIGINS
-        sync: false
-  - type: worker
-    name: venturebid-worker
-    runtime: docker
-    plan: starter
-    dockerfilePath: ./backend/Dockerfile
-    dockerCommand: node src/worker.js
-    autoDeployTrigger: 'off'
-    maxShutdownDelaySeconds: 70
-    envVars:
-      - fromGroup: venturebid-production
-      - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
         sync: false
@@ -43,7 +30,7 @@ envVarGroups:
       - key: TRUST_PROXY_HOPS
         value: '1'
       - key: COOKIE_SAME_SITE
-        value: lax
+        value: none
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET

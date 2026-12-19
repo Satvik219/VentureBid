@@ -35,11 +35,11 @@ const statusLabel = {
   NEEDS_OCR: 'Needs OCR',
 };
 
-export function StartupDataRoom({ startupId }) {
+export function StartupDataRoom({ startupId, inSidebar = false }) {
   const { status } = useAuth();
   if (status !== 'authenticated')
     return (
-      <section className="card mt-5" id="data-room">
+      <section className={inSidebar ? 'card' : 'card mt-5'} id="data-room">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <FileLock2 size={18} aria-hidden="true" />
           Data Room
@@ -52,10 +52,10 @@ export function StartupDataRoom({ startupId }) {
         </Button>
       </section>
     );
-  return <AuthorizedRoom key={startupId} startupId={startupId} />;
+  return <AuthorizedRoom key={startupId} startupId={startupId} inSidebar={inSidebar} />;
 }
 
-function AuthorizedRoom({ startupId }) {
+function AuthorizedRoom({ startupId, inSidebar }) {
   const { request } = useAuth();
   const path = '/startups/' + startupId;
   const [room, setRoom] = useState(null);
@@ -148,7 +148,10 @@ function AuthorizedRoom({ startupId }) {
   }
 
   return (
-    <div className="mt-5 grid items-start gap-5 lg:grid-cols-2" id="data-room">
+    <div
+      className={`grid min-w-0 items-start gap-5 ${inSidebar ? '' : 'mt-5 lg:grid-cols-2'}`}
+      id="data-room"
+    >
       <section className="card min-w-0 space-y-4">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <FileLock2 size={18} className="text-primary" aria-hidden="true" />

@@ -1,0 +1,122 @@
+.startup-chat-card {
+  position: relative;
+  overflow: visible;
+}
+
+.startup-chat-mascot {
+  position: absolute;
+  z-index: 20;
+  top: -16px;
+  right: 8px;
+  width: 48px;
+  height: 48px;
+  pointer-events: none;
+}
+
+.startup-chat-mascot svg {
+  display: block;
+}
+
+@supports (offset-path: inset(-20px round 24px)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .startup-chat-mascot {
+      top: 0;
+      right: auto;
+      left: 0;
+      offset-path: inset(-20px round 24px);
+      offset-rotate: 0deg;
+      animation: startup-chat-mascot-patrol 12s linear infinite;
+      animation-delay: -2s;
+    }
+
+    /* Keep the overhang within the page gutters on narrower viewports. */
+    @media (width < 1280px) {
+      .startup-chat-mascot {
+        offset-path: inset(-20px -8px round 24px);
+      }
+    }
+
+    @media (width < 640px) {
+      .startup-chat-mascot {
+        offset-path: inset(-20px 4px round 20px);
+      }
+    }
+
+    .startup-chat-card:is(:hover, :focus-within) .startup-chat-mascot {
+      animation-play-state: paused;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .startup-chat-mascot__body {
+    animation: startup-chat-mascot-bob 2.8s ease-in-out infinite;
+  }
+
+  .startup-chat-mascot__eyes {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: startup-chat-mascot-blink 4s ease-in-out infinite;
+  }
+
+  .startup-chat-mascot__antenna {
+    animation: startup-chat-mascot-pulse 2.2s ease-in-out infinite;
+  }
+
+  .startup-chat-card:is(:hover, :focus-within) .startup-chat-mascot__arm {
+    transform-box: view-box;
+    transform-origin: 27px 61px;
+    animation: startup-chat-mascot-wave 900ms ease-in-out infinite;
+  }
+}
+
+@keyframes startup-chat-mascot-patrol {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+@keyframes startup-chat-mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes startup-chat-mascot-blink {
+  0%,
+  91%,
+  98%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes startup-chat-mascot-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes startup-chat-mascot-wave {
+  0%,
+  100% {
+    transform: rotate(12deg);
+  }
+  50% {
+    transform: rotate(38deg);
+  }
+}

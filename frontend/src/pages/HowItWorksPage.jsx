@@ -36,7 +36,7 @@ export function HowItWorksPage() {
 
   return (
     <main className="site-container py-9 sm:py-12">
-      <section className="rounded-[1.5rem] bg-gradient-to-br from-deep via-[#312e81] to-primary px-6 py-10 text-white sm:px-10 sm:py-14">
+      <section className="rounded-[1.5rem] bg-gradient-to-br from-deep via-primary-hover to-primary px-6 py-10 text-white sm:px-10 sm:py-14">
         <span className="text-xs font-bold uppercase tracking-[.18em] text-fuchsia-200">
           From idea to opportunity
         </span>
@@ -101,7 +101,7 @@ export function HowItWorksPage() {
           ))}
           <article
             id="ask-this-startup"
-            className="rounded-2xl border border-fuchsia-100 bg-gradient-to-br from-fuchsia-50 to-violet-100 p-6"
+            className="rounded-2xl border border-border bg-gradient-to-br from-accent-rose to-muted p-6"
           >
             <h3 className="flex items-center gap-3 text-xl font-semibold">
               <span className="grid size-11 place-items-center rounded-2xl bg-white text-primary">
@@ -116,7 +116,7 @@ export function HowItWorksPage() {
           </article>
         </div>
       </section>
-      <p className="mt-4 flex items-start gap-3 rounded-xl bg-cyan-50 p-4 text-sm leading-6 text-cyan-950">
+      <p className="mt-4 flex items-start gap-3 rounded-xl bg-accent-blue p-4 text-sm leading-6 text-foreground">
         <ShieldCheck className="mt-0.5 shrink-0 text-cyan-700" size={19} />
         Offers are non-binding. Auctions and settlements are simulations. Payments and ownership
         transfers are outside this portfolio project’s scope.

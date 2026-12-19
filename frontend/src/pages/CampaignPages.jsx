@@ -209,6 +209,10 @@ function CampaignBody({ campaignId, auctionRoom }) {
     campaign.type === 'ACQUISITION' &&
     campaign.status !== 'DRAFT' &&
     campaign.sellingMode !== 'OPEN_MARKETPLACE';
+  const documentsInSidebar = auctionRoom || campaign.type !== 'ACQUISITION';
+  const dataRoom = campaign.startupId && (
+    <StartupDataRoom startupId={campaign.startupId} inSidebar={documentsInSidebar} />
+  );
   return (
     <main className="site-container py-8 sm:py-10">
       <Link
@@ -275,28 +279,31 @@ function CampaignBody({ campaignId, auctionRoom }) {
               }
               onDeadline={retry}
               result={auction}
+              dataRoom={auctionRoom ? dataRoom : null}
             />
           </div>
+        ) : campaign.isFounder ? (
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <FounderPanel
+              key={`${campaign.id}:${eventVersion}`}
+              campaign={campaign}
+              request={request}
+            />
+            {dataRoom}
+          </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-            {campaign.isFounder ? (
-              <FounderPanel
-                key={`${campaign.id}:${eventVersion}`}
-                campaign={campaign}
-                request={request}
-              />
-            ) : (
-              <PublicUpdates
-                key={`${campaign.id}:${eventVersion}`}
-                campaign={campaign}
-                request={status === 'authenticated' ? request : publicRequest}
-                canSubmit={status === 'authenticated'}
-              />
-            )}
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <PublicUpdates
+              key={`${campaign.id}:${eventVersion}`}
+              campaign={campaign}
+              request={status === 'authenticated' ? request : publicRequest}
+              canSubmit={status === 'authenticated'}
+            />
+            {dataRoom}
           </div>
         )}
       </div>
-      {campaign.startupId && <StartupDataRoom startupId={campaign.startupId} />}
+      {!documentsInSidebar && dataRoom}
     </main>
   );
 }
@@ -722,34 +729,36 @@ function PublicUpdates({ campaign, request, canSubmit }) {
   const proposals = data?.proposals ?? [];
   const offers = proposals.filter((proposal) => proposal.investmentPaise || proposal.skills);
   const ownProposal = proposals.find((proposal) => proposal.isOwn);
-  return (
-    <div className="grid content-start gap-5">
-      <section className="card">
-        <h2 className="text-xl font-semibold">Campaign activity</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {campaign.activeProposalCount} active proposals received
+  const showProposal = canSubmit && campaign.status === 'ACTIVE';
+  const activity = (
+    <section className="card">
+      <h2 className="text-xl font-semibold">Campaign activity</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {campaign.activeProposalCount} active proposals received
+      </p>
+      {loading && <p className="mt-4 text-sm text-muted-foreground">Loading permitted updates…</p>}
+      {error && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Live activity is temporarily unavailable.
         </p>
-        {loading && (
-          <p className="mt-4 text-sm text-muted-foreground">Loading permitted updates…</p>
-        )}
-        {error && (
-          <p className="mt-4 text-sm text-muted-foreground">
-            Live activity is temporarily unavailable.
-          </p>
-        )}
-        {offers.length > 0 && (
-          <ul className="mt-4 divide-y divide-border">
-            {offers.map((offer) => (
-              <li key={offer.id} className="py-3 text-sm">
-                {offer.investmentPaise
-                  ? `${money(offer.investmentPaise)} for ${percent(offer.equityBps)} equity`
-                  : `${offer.skills?.join(', ')} · ${offer.weeklyHours} hours per week`}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {canSubmit && campaign.status === 'ACTIVE' && (
+      )}
+      {offers.length > 0 && (
+        <ul className="mt-4 divide-y divide-border">
+          {offers.map((offer) => (
+            <li key={offer.id} className="py-3 text-sm">
+              {offer.investmentPaise
+                ? `${money(offer.investmentPaise)} for ${percent(offer.equityBps)} equity`
+                : `${offer.skills?.join(', ')} · ${offer.weeklyHours} hours per week`}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+  return (
+    <>
+      {showProposal ? <div className="lg:col-span-2">{activity}</div> : activity}
+      {showProposal && (
         <ProposalForm
           campaign={campaign}
           request={request}
@@ -757,7 +766,7 @@ function PublicUpdates({ campaign, request, canSubmit }) {
           onSuccess={retry}
         />
       )}
-    </div>
+    </>
   );
 }
 

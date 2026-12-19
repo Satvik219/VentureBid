@@ -47,11 +47,11 @@ export function Footer() {
         <div>
           <strong className="text-sm">Contact</strong>
           <a
-            href="mailto:hello@venturebid.com"
+            href="mailto:venturebid@gmail.com"
             className="mt-3 inline-flex items-center gap-2 text-xs text-indigo-200"
           >
             <Mail size={13} />
-            hello@venturebid.com
+            venturebid@gmail.com
           </a>
         </div>
       </div>

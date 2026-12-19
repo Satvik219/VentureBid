@@ -3,29 +3,29 @@
 /* VentureBid visual tokens: update this palette to retheme the entire app. */
 :root {
   color-scheme: light;
-  --background: #f8f7fc;
-  --foreground: #111111;
-  --charcoal: #18181b;
+  --background: #faf8fc;
+  --foreground: #140e29;
+  --charcoal: #30263e;
   --card: #ffffff;
-  --muted: #ede9fe;
-  --accent-blue: #ecfeff;
-  --accent-rose: #fdf2f8;
-  --muted-foreground: #6b7280;
-  --border: #e5e7eb;
-  --primary: #6d28d9;
-  --primary-hover: #5b21b6;
-  --secondary: #7c3aed;
-  --deep: #4c1d95;
+  --muted: #f0e7f8;
+  --accent-blue: #f5f1fc;
+  --accent-rose: #fbeef6;
+  --muted-foreground: #61586e;
+  --border: #e7dced;
+  --primary: #7525c8;
+  --primary-hover: #5a1ca0;
+  --secondary: #9226b1;
+  --deep: #5420a7;
   --primary-foreground: #ffffff;
   --success: #16a34a;
   --warning: #d97706;
   --destructive: #dc2626;
   --cyan: #06b6d4;
-  --pink: #ec4899;
+  --pink: #c02a83;
   --radius-card: 1rem;
-  --shadow-card: 0 14px 36px rgb(49 46 129 / 9%);
-  --shadow-glow: 0 14px 35px rgb(109 40 217 / 18%);
-  --brand-gradient: linear-gradient(110deg, var(--deep), var(--secondary));
+  --shadow-card: 0 14px 36px rgb(70 33 111 / 9%);
+  --shadow-glow: 0 14px 35px rgb(117 37 200 / 18%);
+  --brand-gradient: linear-gradient(110deg, var(--primary), var(--secondary), var(--pink));
   font-family: 'Inter Variable', Inter, system-ui, sans-serif;
 }
 
@@ -42,6 +42,7 @@
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-secondary: var(--secondary);
+  --color-brand-pink: var(--pink);
   --color-deep: var(--deep);
   --color-primary-foreground: var(--primary-foreground);
   --color-success: var(--success);
@@ -66,7 +67,7 @@ h2[id] {
   @apply mx-auto w-full max-w-[1240px] px-5 sm:px-8 lg:px-10;
 }
 .field {
-  @apply min-h-11 w-full min-w-0 rounded-xl border border-[#a8a6b1] bg-card px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary;
+  @apply min-h-11 w-full min-w-0 rounded-xl border border-[#aaa0b5] bg-card px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary;
 }
 .field::placeholder {
   @apply text-muted-foreground;
@@ -98,11 +99,27 @@ h2[id] {
   color: transparent;
   background-clip: text;
 }
+.live-auctions-highlight {
+  color: #a5480c;
+}
+@supports (background-clip: text) {
+  .live-auctions-highlight {
+    background: linear-gradient(105deg, #8f330e 8%, #b45309 56%, #9a600d);
+    background-clip: text;
+    color: transparent;
+  }
+}
+@media (forced-colors: active) {
+  .live-auctions-highlight {
+    background: none;
+    color: LinkText;
+  }
+}
 .section-kicker {
   @apply text-xs font-bold uppercase tracking-[.18em] text-primary;
 }
 .hero-surface {
-  background: var(--muted);
+  background: linear-gradient(115deg, #f7e3f0, #fbf1f8 55%, var(--card));
 }
 .startup-card {
   transition:
@@ -112,8 +129,8 @@ h2[id] {
 }
 .startup-card:hover {
   transform: translateY(-5px);
-  border-color: #c4b5fd;
-  box-shadow: 0 20px 42px rgb(109 40 217 / 15%);
+  border-color: #ceb0e6;
+  box-shadow: 0 20px 42px rgb(117 37 200 / 15%);
 }
 .nav-link {
   position: relative;

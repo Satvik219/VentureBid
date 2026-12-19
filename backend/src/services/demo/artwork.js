@@ -164,7 +164,7 @@ function practiceScreen(startup, secondary) {
 
 export function demoArtwork(slug, kind) {
   const startup = demoCatalog.find((item) => item.slug === slug);
-  if (!startup || !demoAssetKinds.includes(kind)) return null;
+  if (!startup || startup.photoCover || !demoAssetKinds.includes(kind)) return null;
   const [dark, accent, pale] = startup.palette;
   if (kind === 'logo')
     return svg(

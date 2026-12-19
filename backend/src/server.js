@@ -33,13 +33,11 @@ const realtime = createCampaignSocketServer(server, {
   presence: auctionPresence,
   includeDemos: env.NODE_ENV !== 'production',
 });
-await realtime.ready;
-server.listen(env.PORT, env.HOST, () => {
-  console.log(`VentureBid API listening on http://${env.HOST}:${env.PORT}`);
-});
-
+let closing = false;
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => {
+    if (closing) return;
+    closing = true;
     const deadline = setTimeout(() => server.closeAllConnections(), 12_000);
     deadline.unref();
     void (async () => {
@@ -54,5 +52,16 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
         clearTimeout(deadline);
       }
     })();
+  });
+}
+
+try {
+  await realtime.ready;
+} catch (error) {
+  if (!closing) throw error;
+}
+if (!closing) {
+  server.listen(env.PORT, env.HOST, () => {
+    console.log(`VentureBid API listening on http://${env.HOST}:${env.PORT}`);
   });
 }

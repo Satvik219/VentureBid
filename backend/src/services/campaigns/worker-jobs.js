@@ -8,7 +8,7 @@ const OUTBOX_JOB = 'dispatch-campaign-outbox';
 const OFFER_EXPIRY_JOB = 'expire-acquisition-offers';
 const MINUTE_MS = 60_000;
 
-export async function scheduleCampaignMaintenance(queue) {
+export async function scheduleCampaignMaintenance(queue, { reconcileOnStart = false } = {}) {
   await queue.upsertJobScheduler(
     RECONCILE_JOB,
     { every: 15_000 },
@@ -48,6 +48,21 @@ export async function scheduleCampaignMaintenance(queue) {
       },
     },
   );
+  if (reconcileOnStart) {
+    await queue.addBulk(
+      [RECONCILE_JOB, OFFER_EXPIRY_JOB, OUTBOX_JOB].map((name) => ({
+        name,
+        data: {},
+        opts: {
+          jobId: `startup-${name}`,
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 2_000 },
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
+      })),
+    );
+  }
 }
 
 async function transitionDueCampaigns(database, queue) {

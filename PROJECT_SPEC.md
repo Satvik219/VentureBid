@@ -87,3 +87,9 @@ After verifying each phase, commit and push the latest shareable files to [Satvi
 - The local Compose app profile runs the database, Redis, migration task, API, maintenance worker and Nginx frontend. A configured remote database and Redis still allow running the app without Docker.
 - GitHub Actions checks lint, formatting, Prisma schema and migrations, API and worker startup, focused unit assertions, the Linux frontend build and production dependencies. Run the private full test suites locally.
 - [Test report](TEST_REPORT.md) · [Security audit](docs/SECURITY_AUDIT.md) · [Deployment guide](docs/DEPLOYMENT.md) · [Codebase guide](LEARN_CODEBASE.md) · [Interview guide](docs/INTERVIEW_GUIDE.md)
+
+## Render Free deployment
+
+- The Blueprint provisions one Free Docker web service for the API, Socket.IO and BullMQ. It uses external PostgreSQL and Redis. The existing static frontend deployment remains separate.
+- The Docker supervisor applies Prisma migrations, starts a single API and worker, and forwards shutdown signals. Three bounded worker retries protect API availability. An unexpected API exit terminates the service. Local development and standalone worker commands retain their original entry points.
+- A stopped service cannot process background jobs. On startup, the worker reconciles campaign deadlines, offer expiry, outbox events and pending documents using the existing PostgreSQL states and BullMQ jobs. See the [deployment guide](docs/DEPLOYMENT.md) for provider requirements, resource limits and the API-only setting.

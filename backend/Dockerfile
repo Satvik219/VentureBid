@@ -12,4 +12,4 @@ COPY shared shared
 USER node
 WORKDIR /app/backend
 EXPOSE 4000
-CMD ["node", "src/server.js"]
+CMD ["node", "src/render-service.js"]

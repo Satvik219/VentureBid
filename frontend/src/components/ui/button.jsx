@@ -7,16 +7,17 @@ const variants = cva(
   {
     variants: {
       variant: {
-        default: 'border border-violet-200 bg-white text-deep hover:bg-violet-50',
-        primary: 'border-0 bg-primary text-white hover:bg-primary-hover',
+        default: 'border border-border bg-card text-deep hover:bg-accent-blue',
+        primary:
+          'border-0 bg-linear-to-r from-primary via-secondary to-brand-pink text-white hover:from-primary-hover hover:via-primary hover:to-secondary',
         solid: 'border-0 bg-primary text-white hover:bg-primary-hover',
         search:
-          'border border-primary bg-primary text-white hover:border-primary-hover hover:bg-primary-hover',
-        white: 'border border-violet-200 bg-white text-deep hover:bg-violet-50',
-        outline: 'border border-violet-200 bg-white text-deep hover:bg-violet-50',
-        lavender: 'border border-violet-200 bg-muted text-deep hover:bg-violet-200',
+          'border border-deep bg-deep text-white hover:border-primary-hover hover:bg-primary-hover',
+        white: 'border border-border bg-card text-deep hover:bg-accent-blue',
+        outline: 'border border-border bg-card text-deep hover:bg-accent-blue',
+        lavender: 'border border-border bg-muted text-deep hover:bg-accent-rose',
         black: 'border border-charcoal bg-charcoal text-white hover:bg-foreground',
-        secondary: 'border border-violet-200 bg-white text-deep hover:bg-violet-50',
+        secondary: 'border border-border bg-card text-deep hover:bg-accent-blue',
       },
     },
     defaultVariants: { variant: 'default' },

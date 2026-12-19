@@ -1,6 +1,7 @@
 // History server se aati hai taaki access revoke hone ke baad purane sources dobara surface na hon.
 import { useState } from 'react';
 import { MessageSquareText } from 'lucide-react';
+import { StartupChatMascot } from '@/components/StartupChatMascot';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { useResource } from '@/hooks/use-resource';
@@ -46,7 +47,8 @@ export function StartupChat({ startupId, onSource }) {
   }
 
   return (
-    <section className="card min-w-0 space-y-4" aria-label="Ask This Startup">
+    <section className="startup-chat-card card min-w-0 space-y-4" aria-label="Ask This Startup">
+      <StartupChatMascot />
       <h2 className="flex items-center gap-2 text-lg font-semibold">
         <MessageSquareText size={18} className="text-primary" aria-hidden="true" />
         Ask This Startup
