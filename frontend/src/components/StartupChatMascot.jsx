@@ -18,6 +18,16 @@ export function StartupChatMascot() {
     const invite = () => {
       const mascot = mascotRef.current;
       const card = mascot?.parentElement;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (
+        mascot &&
+        card &&
+        !reducedMotion &&
+        (mascot.offsetLeft < 12 || mascot.offsetLeft > card.clientWidth - mascot.offsetWidth - 12)
+      ) {
+        nextWave = window.setTimeout(invite, 250);
+        return;
+      }
       if (mascot && card) {
         const onRightHalf = mascot.offsetLeft + mascot.offsetWidth / 2 > card.clientWidth / 2;
         setBubbleSide(onRightHalf ? 'left' : 'right');
@@ -29,7 +39,7 @@ export function StartupChatMascot() {
         setWaving(false);
         setSpeaking(false);
         nextWave = window.setTimeout(invite, 5000 + Math.random() * 7000);
-      }, 2600);
+      }, 2000);
     };
     nextWave = window.setTimeout(invite, 1800 + Math.random() * 3000);
     return () => {
