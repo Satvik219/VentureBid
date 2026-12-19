@@ -44,11 +44,11 @@ export function Footer() {
             Sign in
           </Link>
         </nav>
-        <div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
           <strong className="text-sm">Contact</strong>
           <a
             href="mailto:venturebid@gmail.com"
-            className="mt-3 inline-flex items-center gap-2 text-xs text-indigo-200"
+            className="inline-flex items-center gap-2 text-xs text-indigo-200"
           >
             <Mail size={13} />
             venturebid@gmail.com

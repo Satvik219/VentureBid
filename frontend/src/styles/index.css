@@ -3,29 +3,37 @@
 /* VentureBid visual tokens: update this palette to retheme the entire app. */
 :root {
   color-scheme: light;
-  --background: #faf8fc;
-  --foreground: #140e29;
-  --charcoal: #30263e;
+  --background: #f7f4eb;
+  --foreground: #191716;
+  --charcoal: #292524;
+  --charcoal-hover: #3d3633;
   --card: #ffffff;
-  --muted: #f0e7f8;
-  --accent-blue: #f5f1fc;
-  --accent-rose: #fbeef6;
-  --muted-foreground: #61586e;
-  --border: #e7dced;
-  --primary: #7525c8;
-  --primary-hover: #5a1ca0;
-  --secondary: #9226b1;
-  --deep: #5420a7;
+  --muted: #f0ebdf;
+  --accent-blue: #faf8f3;
+  --accent-rose: #f7e8ec;
+  --muted-beige: #eae4d8;
+  --muted-foreground: #6b6560;
+  --placeholder: #78716c;
+  --border: #ddd6ca;
+  --border-subtle: #e8e2d8;
+  --border-strong: #c9bfb2;
+  --field-border: #95887d;
+  --primary: #801d35;
+  --primary-hover: #651429;
+  --secondary: #a3475c;
+  --deep: #4f1022;
   --primary-foreground: #ffffff;
-  --success: #16a34a;
-  --warning: #d97706;
-  --destructive: #dc2626;
-  --cyan: #06b6d4;
-  --pink: #c02a83;
+  --success: #166534;
+  --success-background: #eaf5ec;
+  --warning: #92400e;
+  --warning-background: #fff3d6;
+  --destructive: #b91c1c;
+  --destructive-background: #fdecec;
+  --information: #1d4e89;
+  --information-background: #eaf1fa;
   --radius-card: 1rem;
-  --shadow-card: 0 14px 36px rgb(70 33 111 / 9%);
-  --shadow-glow: 0 14px 35px rgb(117 37 200 / 18%);
-  --brand-gradient: linear-gradient(110deg, var(--primary), var(--secondary), var(--pink));
+  --shadow-card: 0 14px 36px rgb(41 37 36 / 9%);
+  --shadow-glow: 0 14px 35px rgb(41 37 36 / 18%);
   font-family: 'Inter Variable', Inter, system-ui, sans-serif;
 }
 
@@ -33,21 +41,55 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-charcoal: var(--charcoal);
+  --color-charcoal-hover: var(--charcoal-hover);
   --color-card: var(--card);
   --color-muted: var(--muted);
   --color-accent-blue: var(--accent-blue);
   --color-accent-rose: var(--accent-rose);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-field-border: var(--field-border);
+  --color-placeholder: var(--placeholder);
+  --color-muted-beige: var(--muted-beige);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-secondary: var(--secondary);
-  --color-brand-pink: var(--pink);
   --color-deep: var(--deep);
   --color-primary-foreground: var(--primary-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-destructive: var(--destructive);
+  --color-information: var(--information);
+
+  /* Existing feature classes for themed details and status badges. */
+  --color-violet-50: var(--accent-blue);
+  --color-violet-100: var(--accent-rose);
+  --color-violet-200: var(--border-strong);
+  --color-violet-700: var(--primary);
+  --color-violet-800: var(--primary-hover);
+  --color-violet-900: var(--deep);
+  --color-fuchsia-100: var(--muted-beige);
+  --color-fuchsia-200: var(--accent-rose);
+  --color-fuchsia-300: var(--border-strong);
+  --color-indigo-100: var(--accent-blue);
+  --color-indigo-200: var(--muted);
+  --color-indigo-300: var(--muted-beige);
+  --color-amber-50: var(--warning-background);
+  --color-amber-100: var(--warning-background);
+  --color-amber-800: var(--warning);
+  --color-amber-900: var(--warning);
+  --color-emerald-50: var(--success-background);
+  --color-emerald-300: #bce2c3;
+  --color-emerald-700: var(--success);
+  --color-emerald-800: var(--success);
+  --color-red-700: var(--destructive);
+  --color-rose-50: var(--destructive-background);
+  --color-rose-700: var(--destructive);
+  --color-rose-800: var(--destructive);
+  --color-cyan-50: var(--information-background);
+  --color-cyan-700: var(--information);
+  --color-cyan-800: var(--information);
 }
 
 body {
@@ -67,10 +109,10 @@ h2[id] {
   @apply mx-auto w-full max-w-[1240px] px-5 sm:px-8 lg:px-10;
 }
 .field {
-  @apply min-h-11 w-full min-w-0 rounded-xl border border-[#aaa0b5] bg-card px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary;
+  @apply min-h-11 w-full min-w-0 rounded-xl border border-field-border bg-card px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary;
 }
 .field::placeholder {
-  @apply text-muted-foreground;
+  @apply text-placeholder;
 }
 .field[aria-invalid='true'] {
   @apply border-destructive;
@@ -95,19 +137,10 @@ h2[id] {
   @apply flex items-center justify-center px-6 py-10 md:py-16;
 }
 .gradient-text {
-  background: var(--brand-gradient);
-  color: transparent;
-  background-clip: text;
+  color: var(--primary);
 }
 .live-auctions-highlight {
-  color: #a5480c;
-}
-@supports (background-clip: text) {
-  .live-auctions-highlight {
-    background: linear-gradient(105deg, #8f330e 8%, #b45309 56%, #9a600d);
-    background-clip: text;
-    color: transparent;
-  }
+  color: var(--warning);
 }
 @media (forced-colors: active) {
   .live-auctions-highlight {
@@ -119,7 +152,7 @@ h2[id] {
   @apply text-xs font-bold uppercase tracking-[.18em] text-primary;
 }
 .hero-surface {
-  background: linear-gradient(115deg, #f7e3f0, #fbf1f8 55%, var(--card));
+  background: var(--background);
 }
 .startup-card {
   transition:
@@ -129,8 +162,8 @@ h2[id] {
 }
 .startup-card:hover {
   transform: translateY(-5px);
-  border-color: #ceb0e6;
-  box-shadow: 0 20px 42px rgb(117 37 200 / 15%);
+  border-color: var(--border-strong);
+  box-shadow: 0 20px 42px rgb(41 37 36 / 15%);
 }
 .nav-link {
   position: relative;
@@ -143,7 +176,7 @@ h2[id] {
   bottom: -8px;
   height: 2px;
   border-radius: 99px;
-  background: var(--brand-gradient);
+  background: var(--primary);
   transition: right 180ms ease;
 }
 .nav-link:hover::after,

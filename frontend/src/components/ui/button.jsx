@@ -8,15 +8,15 @@ const variants = cva(
     variants: {
       variant: {
         default: 'border border-border bg-card text-deep hover:bg-accent-blue',
-        primary:
-          'border-0 bg-linear-to-r from-primary via-secondary to-brand-pink text-white hover:from-primary-hover hover:via-primary hover:to-secondary',
-        solid: 'border-0 bg-primary text-white hover:bg-primary-hover',
+        primary: 'border-0 bg-primary text-white hover:bg-primary-hover active:bg-deep',
+        solid: 'border-0 bg-primary text-white hover:bg-primary-hover active:bg-deep',
         search:
-          'border border-deep bg-deep text-white hover:border-primary-hover hover:bg-primary-hover',
+          'border border-foreground bg-foreground text-white hover:border-charcoal-hover hover:bg-charcoal-hover active:bg-charcoal',
         white: 'border border-border bg-card text-deep hover:bg-accent-blue',
         outline: 'border border-border bg-card text-deep hover:bg-accent-blue',
         lavender: 'border border-border bg-muted text-deep hover:bg-accent-rose',
-        black: 'border border-charcoal bg-charcoal text-white hover:bg-foreground',
+        black:
+          'border border-charcoal bg-charcoal text-white hover:bg-charcoal-hover active:bg-foreground',
         secondary: 'border border-border bg-card text-deep hover:bg-accent-blue',
       },
     },

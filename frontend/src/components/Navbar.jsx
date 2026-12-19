@@ -69,7 +69,7 @@ export function Navbar() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-white shadow-sm">
+    <header className="sticky top-0 z-30 border-b border-border bg-background shadow-sm">
       <div className="flex min-h-[68px]">
         <BackNavigation />
         <div className="site-container flex min-w-0 flex-1 items-center justify-between gap-2 max-[374px]:px-2 sm:gap-4">
@@ -114,14 +114,18 @@ export function Navbar() {
                 </IconLink>
               </div>
             )}
-            <Button asChild variant="primary" className="hidden md:inline-flex">
+            <Button
+              asChild
+              variant="primary"
+              className="hidden shrink-0 whitespace-nowrap md:inline-flex"
+            >
               <Link to="/startups/new">
-                <Plus size={16} aria-hidden="true" />
+                <Plus size={16} className="shrink-0" aria-hidden="true" />
                 List Your Startup
               </Link>
             </Button>
             {user ? (
-              <>
+              <div className="relative flex shrink-0 items-center gap-2 sm:gap-3">
                 <Button asChild variant="outline" className="size-11 shrink-0 !p-0">
                   <Link to="/dashboard" aria-label="Your dashboard">
                     {user.avatarUrl ? (
@@ -137,14 +141,14 @@ export function Navbar() {
                 </Button>
                 <Button
                   variant="solid"
-                  className={authButtonClass}
+                  className={`${authButtonClass} min-[90rem]:absolute min-[90rem]:left-full min-[90rem]:top-1/2 min-[90rem]:ml-3 min-[90rem]:w-max min-[90rem]:-translate-y-1/2`}
                   onClick={logout}
                   disabled={signingOut}
                   aria-busy={signingOut}
                 >
                   Sign out
                 </Button>
-              </>
+              </div>
             ) : (
               status !== 'loading' && (
                 <>
@@ -175,7 +179,7 @@ export function Navbar() {
         <nav
           id="mobile-nav"
           aria-label="Mobile navigation"
-          className="site-container max-h-[70dvh] overflow-auto border-t border-border bg-white py-4 xl:hidden"
+          className="site-container max-h-[70dvh] overflow-auto border-t border-border bg-background py-4 xl:hidden"
         >
           <div className="grid gap-1">
             {links.map(([label, to]) => (
@@ -205,7 +209,7 @@ export function Navbar() {
                 </Link>
               </>
             )}
-            <Button asChild variant="primary" className="mt-2 justify-self-start">
+            <Button asChild variant="primary" className="mt-2 justify-self-start whitespace-nowrap">
               <Link to="/startups/new">
                 <Plus size={16} aria-hidden="true" />
                 List Your Startup

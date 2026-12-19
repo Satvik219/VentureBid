@@ -36,7 +36,7 @@ export function HowItWorksPage() {
 
   return (
     <main className="site-container py-9 sm:py-12">
-      <section className="rounded-[1.5rem] bg-gradient-to-br from-deep via-primary-hover to-primary px-6 py-10 text-white sm:px-10 sm:py-14">
+      <section className="rounded-[1.5rem] bg-deep px-6 py-10 text-white sm:px-10 sm:py-14">
         <span className="text-xs font-bold uppercase tracking-[.18em] text-fuchsia-200">
           From idea to opportunity
         </span>
@@ -68,7 +68,7 @@ export function HowItWorksPage() {
           {journey.map(([step, title, Icon, description]) => (
             <article key={step} className="card">
               <div className="flex items-center justify-between">
-                <span className="text-3xl font-bold text-violet-200">{step}</span>
+                <span className="text-3xl font-bold text-secondary">{step}</span>
                 <span className="grid size-11 place-items-center rounded-2xl bg-violet-100 text-primary">
                   <Icon size={21} />
                 </span>
@@ -101,7 +101,7 @@ export function HowItWorksPage() {
           ))}
           <article
             id="ask-this-startup"
-            className="rounded-2xl border border-border bg-gradient-to-br from-accent-rose to-muted p-6"
+            className="rounded-2xl border border-border bg-accent-blue p-6"
           >
             <h3 className="flex items-center gap-3 text-xl font-semibold">
               <span className="grid size-11 place-items-center rounded-2xl bg-white text-primary">
@@ -149,7 +149,7 @@ export function HowItWorksPage() {
           ))}
         </div>
       </section>
-      <section className="mt-8 rounded-2xl bg-gradient-to-r from-deep to-primary p-7 text-white sm:p-9">
+      <section className="mt-8 rounded-2xl bg-deep p-7 text-white sm:p-9">
         <h2 className="text-2xl font-semibold">Ready to explore what’s possible?</h2>
         <p className="mt-2 text-sm text-indigo-100">
           Find a startup that speaks to your next move.

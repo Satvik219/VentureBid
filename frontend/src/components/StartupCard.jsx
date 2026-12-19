@@ -118,7 +118,7 @@ export function StartupCard({ startup, campaign }) {
         <div className="flex min-w-0 items-center gap-3">
           <StartupLogo
             startup={startup}
-            className="size-12 !rounded-2xl !border-violet-100 !bg-gradient-to-br !from-violet-100 !to-fuchsia-100"
+            className="size-12 !rounded-2xl !border-border-subtle !bg-muted-beige"
           />
           <div className="min-w-0">
             <h3 className="break-words text-base font-semibold">{startup.name}</h3>

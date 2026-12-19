@@ -37,7 +37,7 @@ export function LandingPage() {
               onSubmit={search}
               role="search"
               aria-label="Startup discovery"
-              className="mt-7 flex max-w-xl flex-wrap gap-2 rounded-2xl border border-border bg-card/80 p-2 shadow-xl shadow-deep/10 backdrop-blur sm:flex-nowrap"
+              className="mt-7 flex max-w-xl flex-wrap gap-2 rounded-2xl border border-border-subtle bg-card p-2 shadow-xl shadow-charcoal/10 backdrop-blur sm:flex-nowrap"
             >
               <label className="relative min-w-[10rem] flex-1">
                 <span className="sr-only">Search startups</span>
@@ -74,7 +74,7 @@ export function LandingPage() {
                 <Link
                   key={category}
                   to={`/explore?industry=${industry}`}
-                  className="rounded-full border border-border bg-card/75 px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary hover:text-primary"
+                  className="rounded-full border border-border-subtle bg-accent-blue px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary hover:bg-accent-rose hover:text-primary"
                 >
                   {category}
                 </Link>
@@ -140,7 +140,7 @@ export function LandingPage() {
         )}
       </section>
 
-      <section className="border-y border-border bg-gradient-to-br from-muted via-card to-accent-rose">
+      <section className="border-y border-border bg-muted">
         <div className="site-container py-12 sm:py-16">
           <div className="mb-5">
             <h2 className="text-[1.65rem] font-semibold tracking-tight">
@@ -193,7 +193,7 @@ export function LandingPage() {
             Read how it works <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </div>
-        <div className="rounded-2xl border border-border bg-gradient-to-br from-accent-rose to-muted p-6 sm:p-7">
+        <div className="rounded-2xl border border-border bg-accent-blue p-6 sm:p-7">
           <FileText size={23} className="text-primary" aria-hidden="true" />
           <h2 className="mt-3 text-xl font-semibold">Ask This Startup</h2>
           <p className="mt-2 text-sm leading-6 text-charcoal">
@@ -208,7 +208,7 @@ export function LandingPage() {
           </Link>
         </div>
       </section>
-      <section className="relative overflow-hidden bg-gradient-to-br from-deep via-primary-hover to-secondary py-12 text-white sm:py-16">
+      <section className="relative overflow-hidden bg-deep py-12 text-white sm:py-16">
         <div className="site-container flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
           <div>
             <p className="text-xs font-bold uppercase tracking-[.18em] text-fuchsia-200">

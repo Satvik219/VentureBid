@@ -28,7 +28,7 @@ export function ExplorePage() {
 
   return (
     <main className="site-container py-8 sm:py-12">
-      <div className="rounded-[1.5rem] bg-gradient-to-br from-muted via-accent-blue to-accent-rose px-6 py-8 sm:px-10 sm:py-10">
+      <div className="rounded-[1.5rem] bg-muted px-6 py-8 sm:px-10 sm:py-10">
         <span className="section-kicker">The marketplace</span>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
           Explore <span className="gradient-text">Startups</span>

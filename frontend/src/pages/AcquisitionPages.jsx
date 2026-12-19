@@ -9,7 +9,7 @@ import { ErrorState, LoadingSkeleton } from '@/components/MarketStates';
 import { useAuth } from '@/hooks/use-auth';
 import { useResource } from '@/hooks/use-resource';
 import { getIdempotencyKey, clearIdempotencyKey, requestFingerprint } from '@/lib/idempotency';
-import { errorMessage, publicRequest } from '@/services/api';
+import { errorMessage, publicRequest, startupImageUrl } from '@/services/api';
 import { rupeesToPaise } from '@/lib/acquisition-money';
 import { rupees } from '@/lib/acquisition-marketplace';
 import { StartupLogo } from '@/components/StartupCard';
@@ -48,6 +48,7 @@ export function AcquisitionAuctionPanel({
   const [pending, setPending] = useState(false);
   const [tick, setTick] = useState(Date.now());
   const [serverOffset, setServerOffset] = useState(0);
+  const practice = campaign.isDemoPreview;
   const details = campaign.acquisitionDetails;
   const currentBid = bidsResource.data?.currentBidPaise ?? details.currentBidPaise;
   const minimumNext =
@@ -55,7 +56,7 @@ export function AcquisitionAuctionPanel({
     (details.hasHighestBid
       ? (BigInt(details.currentBidPaise) + BigInt(details.minimumBidIncrementPaise)).toString()
       : details.startingPricePaise);
-  const owner = campaign.isFounder;
+  const owner = campaign.isFounder && !practice;
   const remaining = Math.max(0, new Date(campaign.endsAt).getTime() - (tick - serverOffset));
   const active = campaign.status === 'ACTIVE' && remaining > 0;
   const expired = campaign.status === 'ACTIVE' && remaining === 0;
@@ -76,7 +77,7 @@ export function AcquisitionAuctionPanel({
   }, [version, refreshBids]);
 
   useEffect(() => {
-    if (status !== 'authenticated' || owner) return undefined;
+    if (practice || status !== 'authenticated' || owner) return undefined;
     let current = true;
     setProxyLoading(true);
     request(`/campaigns/${campaign.id}/proxy-bid`)
@@ -95,7 +96,7 @@ export function AcquisitionAuctionPanel({
     return () => {
       current = false;
     };
-  }, [campaign.id, request, status, owner, version, privateVersion]);
+  }, [campaign.id, request, status, owner, practice, version, privateVersion]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -110,6 +111,11 @@ export function AcquisitionAuctionPanel({
     }
     if (BigInt(amountPaise) < BigInt(minimumNext)) {
       toast.error(`Minimum next bid is ${formatPaise(minimumNext)}.`);
+      return;
+    }
+    if (practice) {
+      form.reset();
+      toast.success('Practice bid checked. No bid was submitted.');
       return;
     }
     setPending(true);
@@ -153,6 +159,10 @@ export function AcquisitionAuctionPanel({
       toast.error(
         `Enter at least ${formatPaise(floor)} for the maximum and ${formatPaise(details.minimumBidIncrementPaise)} for the increment.`,
       );
+      return;
+    }
+    if (practice) {
+      toast.success('Practice limit checked. No automatic bidding was enabled.');
       return;
     }
     if (
@@ -232,7 +242,9 @@ export function AcquisitionAuctionPanel({
                 {campaign.startup.images?.find(({ kind }) => kind === 'COVER')?.url && (
                   <img
                     className="mt-3 h-32 w-full rounded-lg object-cover"
-                    src={campaign.startup.images.find(({ kind }) => kind === 'COVER').url}
+                    src={startupImageUrl(
+                      campaign.startup.images.find(({ kind }) => kind === 'COVER').url,
+                    )}
                     alt=""
                   />
                 )}
@@ -382,6 +394,11 @@ export function AcquisitionAuctionPanel({
         {!owner && (
           <section className="card">
             <h2 className="text-xl font-semibold">Place a bid</h2>
+            {practice && (
+              <p className="mt-2 text-sm font-semibold text-warning">
+                DEMO · Practice amounts are checked in your browser only.
+              </p>
+            )}
             {status === 'authenticated' && active && leading && (
               <p className="mt-1 text-sm font-semibold text-emerald-700">
                 You’re leading this auction.
@@ -431,8 +448,9 @@ export function AcquisitionAuctionPanel({
                     <h3 className="font-semibold">Automatic bidding</h3>
                   </div>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Set a private maximum. The auction raises your public bid only enough to
-                    compete, without exceeding it.
+                    {practice
+                      ? 'Try a maximum and increment using the example auction rules.'
+                      : 'Set a private maximum. The auction raises your public bid only enough to compete, without exceeding it.'}
                   </p>
                   <form onSubmit={saveProxy} className="mt-3 flex flex-wrap gap-2">
                     <label className="min-w-[12rem] flex-1">

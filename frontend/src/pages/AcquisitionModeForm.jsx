@@ -136,7 +136,7 @@ export function AcquisitionModeForm({ startupId, campaign }) {
           {modes.map(([id, label, description, Icon]) => (
             <label
               key={id}
-              className={`cursor-pointer rounded-xl border p-3 ${id === mode ? 'border-primary bg-violet-50 text-deep' : 'border-border'}`}
+              className={`cursor-pointer rounded-xl border p-3 ${id === mode ? 'border-primary bg-accent-rose text-deep' : 'border-border'}`}
             >
               <span className="flex items-center justify-between gap-2">
                 <Icon size={20} aria-hidden="true" />

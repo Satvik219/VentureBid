@@ -271,40 +271,43 @@ function CampaignBody({ campaignId, auctionRoom }) {
         reconnection.
       </p>
       <div className="mt-7" id="listing-preview">
-        {campaign.isDemoPreview ? (
+        {campaign.isDemoPreview && campaign.type !== 'ACQUISITION' ? (
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <ProposalForm
+              key={campaign.id}
+              campaign={campaign}
+              request={request}
+              practice
+              unavailableReason={
+                campaign.status !== 'ACTIVE'
+                  ? 'This campaign is closed to proposals.'
+                  : status === 'authenticated'
+                    ? undefined
+                    : 'Sign in to try the practice form.'
+              }
+            />
+            {dataRoom}
+          </div>
+        ) : campaign.isDemoPreview && campaign.sellingMode === 'OPEN_MARKETPLACE' ? (
           <div className="grid items-start gap-5 lg:grid-cols-2">
             <section className="card">
               <p className="text-sm text-muted-foreground">
                 This fictional campaign is available as a read-only demo.
               </p>
-              {campaign.type === 'ACQUISITION' && (
-                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt>Assets included</dt>
+                  <dd>{campaign.acquisitionDetails?.assetsIncluded?.join(', ')}</dd>
+                </div>
+                {(campaign.endsAt || campaign.offersCloseAt) && (
                   <div>
-                    <dt>Assets included</dt>
-                    <dd>{campaign.acquisitionDetails?.assetsIncluded?.join(', ')}</dd>
+                    <dt>Demo deadline</dt>
+                    <dd>
+                      {new Date(campaign.endsAt ?? campaign.offersCloseAt).toLocaleDateString()}
+                    </dd>
                   </div>
-                  {campaign.acquisitionDetails?.startingPricePaise != null && (
-                    <div>
-                      <dt>Example starting price</dt>
-                      <dd>{money(campaign.acquisitionDetails.startingPricePaise)}</dd>
-                    </div>
-                  )}
-                  {campaign.acquisitionDetails?.hasHighestBid && (
-                    <div>
-                      <dt>Recorded demo bid</dt>
-                      <dd>{money(campaign.acquisitionDetails.currentBidPaise)}</dd>
-                    </div>
-                  )}
-                  {(campaign.endsAt || campaign.offersCloseAt) && (
-                    <div>
-                      <dt>Demo deadline</dt>
-                      <dd>
-                        {new Date(campaign.endsAt ?? campaign.offersCloseAt).toLocaleDateString()}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-              )}
+                )}
+              </dl>
             </section>
             {dataRoom}
           </div>
@@ -318,7 +321,9 @@ function CampaignBody({ campaignId, auctionRoom }) {
           </Button>
         ) : campaign.type === 'ACQUISITION' ? (
           <div className="space-y-4">
-            {campaign.status === 'SCHEDULED' && <ScheduledAuctionReminder campaign={campaign} />}
+            {campaign.status === 'SCHEDULED' && !campaign.isDemoPreview && (
+              <ScheduledAuctionReminder campaign={campaign} />
+            )}
             <AcquisitionAuctionPanel
               key={campaign.id}
               campaign={auction ? { ...campaign, startup: auction.startup } : campaign}
@@ -501,13 +506,17 @@ function CampaignTerms({ campaign }) {
   );
 }
 
-function ProposalForm({ campaign, request, existing, onSuccess }) {
+function ProposalForm({ campaign, request, existing, onSuccess, practice, unavailableReason }) {
   const [busy, setBusy] = useState(false);
   const funding = campaign.type === 'FUNDING';
-  const room = useResource(funding ? `/startups/${campaign.startupId}/data-room` : null, request);
+  const room = useResource(
+    funding && !practice && !unavailableReason ? `/startups/${campaign.startupId}/data-room` : null,
+    request,
+  );
   const sheets = room.data?.documents.filter(({ type }) => type === 'TERM_SHEET') ?? [];
   const submit = async (event) => {
     event.preventDefault();
+    if (unavailableReason) return;
     setBusy(true);
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
@@ -543,6 +552,11 @@ function ProposalForm({ campaign, request, existing, onSuccess }) {
                 .map((value) => value.trim())
                 .filter(Boolean),
             };
+      if (practice) {
+        formElement.reset();
+        toast.success('Practice proposal checked in your browser.');
+        return;
+      }
       const scope = `${campaign.id}:${existing?.id ?? 'new'}`;
       const fingerprint = await requestFingerprint(payload);
       const key = getIdempotencyKey(scope, fingerprint);
@@ -613,6 +627,14 @@ function ProposalForm({ campaign, request, existing, onSuccess }) {
       <h2 className="text-xl font-semibold">
         {existing ? 'Revise your proposal' : 'Submit a proposal'}
       </h2>
+      {practice && (
+        <p className="mt-2 text-sm text-amber-900">
+          DEMO · Practice proposals stay in your browser.
+        </p>
+      )}
+      {unavailableReason && (
+        <p className="mt-2 text-sm text-muted-foreground">{unavailableReason}</p>
+      )}
       <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2">
         {funding && sheets.length > 0 && (
           <label className="sm:col-span-2 text-sm font-medium">
@@ -644,6 +666,7 @@ function ProposalForm({ campaign, request, existing, onSuccess }) {
             <input
               name={name}
               type={type}
+              disabled={Boolean(unavailableReason)}
               min={type === 'number' ? '0' : undefined}
               step={type === 'number' ? 'any' : undefined}
               defaultValue={defaultValues[name] ?? ''}
@@ -660,7 +683,12 @@ function ProposalForm({ campaign, request, existing, onSuccess }) {
             />
           </label>
         ))}
-        <Button type="submit" variant="primary" disabled={busy} className="sm:col-span-2">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={busy || Boolean(unavailableReason)}
+          className="sm:col-span-2"
+        >
           {busy ? 'Saving…' : existing ? 'Save revision' : 'Submit proposal'}{' '}
           <ArrowRight size={16} />
         </Button>
@@ -780,7 +808,6 @@ function PublicUpdates({ campaign, request, canSubmit }) {
   const proposals = data?.proposals ?? [];
   const offers = proposals.filter((proposal) => proposal.investmentPaise || proposal.skills);
   const ownProposal = proposals.find((proposal) => proposal.isOwn);
-  const showProposal = canSubmit && campaign.status === 'ACTIVE';
   const activity = (
     <section className="card">
       <h2 className="text-xl font-semibold">Campaign activity</h2>
@@ -808,15 +835,20 @@ function PublicUpdates({ campaign, request, canSubmit }) {
   );
   return (
     <>
-      {showProposal ? <div className="lg:col-span-2">{activity}</div> : activity}
-      {showProposal && (
-        <ProposalForm
-          campaign={campaign}
-          request={request}
-          existing={ownProposal}
-          onSuccess={retry}
-        />
-      )}
+      <div className="lg:col-span-2">{activity}</div>
+      <ProposalForm
+        campaign={campaign}
+        request={request}
+        existing={ownProposal}
+        onSuccess={retry}
+        unavailableReason={
+          campaign.status !== 'ACTIVE'
+            ? 'This campaign is closed to proposals.'
+            : canSubmit
+              ? undefined
+              : 'Sign in to submit a proposal.'
+        }
+      />
     </>
   );
 }

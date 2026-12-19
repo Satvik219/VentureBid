@@ -325,7 +325,7 @@ async function publishBidState(
   return { details: nextDetails, campaignVersion: updatedCampaign.version, extended, endAt };
 }
 
-export function createAcquisitionService(database, includeDemos = true) {
+export function createAcquisitionService(database, includeDemos = true, approvedDemoIds = []) {
   async function transactionFor(campaignId, operation) {
     return retryTransaction(() =>
       database.$transaction(async (tx) => {
@@ -549,15 +549,23 @@ export function createAcquisitionService(database, includeDemos = true) {
     };
   }
 
-  async function lockForRead(campaignId, client = database) {
+  async function lockForRead(campaignId, client = database, allowPublicDemoHistory = false) {
     const [campaign] = await client.$queryRaw`
         SELECT c.*, s.status AS startup_status, s.visibility AS startup_visibility, s.is_demo
         FROM campaigns c JOIN startups s ON s.id = c.startup_id WHERE c.id = ${campaignId}::uuid
       `;
     const details = await client.acquisitionCampaignDetails.findUnique({ where: { campaignId } });
+    const publicDemoHistory =
+      allowPublicDemoHistory &&
+      campaign?.is_demo &&
+      approvedDemoIds.includes(campaign.startup_id) &&
+      campaign.status !== 'DRAFT' &&
+      campaign.visibility === 'PUBLIC' &&
+      campaign.startup_status === 'PUBLISHED' &&
+      campaign.startup_visibility === 'PUBLIC';
     if (
       !campaign ||
-      (!includeDemos && campaign.is_demo) ||
+      (!includeDemos && campaign.is_demo && !publicDemoHistory) ||
       campaign.type !== 'ACQUISITION' ||
       campaign.selling_mode === 'OPEN_MARKETPLACE' ||
       !details
@@ -569,7 +577,7 @@ export function createAcquisitionService(database, includeDemos = true) {
   async function listBids({ campaignId, userId }) {
     return database.$transaction(
       async (tx) => {
-        const { campaign, details } = await lockForRead(campaignId, tx);
+        const { campaign, details } = await lockForRead(campaignId, tx, true);
         if (
           (campaign.status === 'DRAFT' ||
             campaign.visibility !== 'PUBLIC' ||

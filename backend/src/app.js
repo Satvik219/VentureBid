@@ -202,7 +202,7 @@ export function createApp({
     campaignRoutes({
       campaigns: createCampaignService(database, startupStorage, includeDemos, approvedDemoIds),
       proposals: createProposalService(database, includeDemos),
-      acquisitions: createAcquisitionService(database, includeDemos),
+      acquisitions: createAcquisitionService(database, includeDemos, approvedDemoIds),
       marketplace,
       database,
       protect,

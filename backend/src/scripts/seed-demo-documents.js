@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { parseArgs, parseEnv } from 'node:util';
 import { Queue } from 'bullmq';
 import { loadEnv } from '../config/env.js';
 import { createApiRedis, createDatabase } from '../config/infrastructure.js';
@@ -10,6 +12,15 @@ import { samplePdf } from '../services/demo/sample-pdf.js';
 const env = loadEnv();
 if (env.NODE_ENV === 'production' || !env.CLOUDINARY_CLOUD_NAME)
   throw new Error('Demo PDFs require configured private storage in development or test.');
+const { values } = parseArgs({ options: { 'showcase-missing': { type: 'boolean' } } });
+const showcaseOnly = values['showcase-missing'];
+const showcaseIds = showcaseOnly
+  ? parseEnv(await readFile(new URL('../../.env.demo-showcase', import.meta.url), 'utf8'))
+      .PUBLIC_DEMO_STARTUP_IDS?.split(',')
+      .map((id) => id.trim())
+  : [];
+if (showcaseOnly && !showcaseIds?.length)
+  throw new Error('The approved showcase allowlist is empty.');
 const database = createDatabase(env.DATABASE_URL);
 const redis = createApiRedis(env.REDIS_URL);
 const queue = new Queue(documentQueueName, { connection: redis });
@@ -37,20 +48,63 @@ const practiceNotes = {
     'The simulated auction covers the fictional inventory prototype and deployment notes. Customer data and third-party service accounts are excluded.',
     'A pilot would measure reservation accuracy and the number of shelf discrepancies found during a stock count.',
   ],
+  docktrace: [
+    'The fictional shift board records the booked arrival, assigned bay, actual arrival, and handoff confirmation.',
+    'The proposed pilot would compare appointment delays and the number of handoffs missing a confirmation. No measured improvement is claimed.',
+    'The demonstration excludes carrier integrations and access to warehouse customer records.',
+  ],
+  voltcrew: [
+    'The fictional depot board shows battery availability, swap queues, and upcoming maintenance before fleet dispatch.',
+    'A proposed pilot would track departures delayed by unavailable batteries and maintenance that is carried over to the next shift.',
+    'Battery safety decisions remain with qualified depot staff. The demonstration does not diagnose battery condition.',
+  ],
+  quietdesk: [
+    'The reservation workflow shows room availability, booking instructions, and shift notes in one shared schedule.',
+    'A proposed pilot would compare double bookings and the time managers spend resolving calendar conflicts.',
+    'The demonstration does not include payments or access to customer booking records.',
+  ],
+  fieldkind: [
+    'The fictional zone dashboard combines greenhouse readings, watering logs, and handoff notes so growers can review changes by zone.',
+    'A proposed pilot would check data completeness and how often staff can explain watering changes from the records.',
+    'The demonstration does not automate watering or claim verified improvements in yield or water use.',
+  ],
 };
 let seeded = 0;
 
 try {
-  for (const entry of demoCatalog) {
-    const startup = await database.startup.findFirst({
-      where: {
-        name: entry.name,
-        isDemo: true,
-        owner: { email: ownerEmail, googleSubject: 'local-marketplace-demo', passwordHash: null },
-      },
-      select: { id: true, ownerId: true },
-    });
-    if (!startup) throw new Error('Run the demo startup seed first.');
+  const catalogByName = new Map(demoCatalog.map((entry) => [entry.name, entry]));
+  const startups = await database.startup.findMany({
+    where: {
+      name: { in: [...catalogByName.keys()] },
+      isDemo: true,
+      owner: { email: ownerEmail, googleSubject: 'local-marketplace-demo', passwordHash: null },
+      ...(showcaseOnly && { id: { in: showcaseIds }, status: 'PUBLISHED', visibility: 'PUBLIC' }),
+    },
+    select: { id: true, name: true, ownerId: true },
+    orderBy: { name: 'asc' },
+  });
+  if (startups.length !== (showcaseOnly ? new Set(showcaseIds).size : demoCatalog.length)) {
+    throw new Error('The demo startup roster did not match the expected records.');
+  }
+  for (const startup of startups) {
+    const entry = catalogByName.get(startup.name);
+    if (
+      showcaseOnly &&
+      (await database.startupDocument.findFirst({
+        where: {
+          startupId: startup.id,
+          deletedAt: null,
+          type: { not: 'TERM_SHEET' },
+          visibility: 'PUBLIC_APPROVED',
+          restrictedUserId: null,
+          status: 'READY',
+          allowAi: true,
+          chunks: { some: {} },
+        },
+        select: { id: true },
+      }))
+    )
+      continue;
     const document = samplePdf([
       [
         entry.name + ' | Fictional due diligence brief',
@@ -69,7 +123,11 @@ try {
             entry.terms +
             '. This is a goal, not revenue or funds raised.'
           : entry.type === 'ACQUISITION'
-            ? 'Illustrative starting price: INR ' + entry.terms + '. No asset transfer is offered.'
+            ? entry.sellingMode === 'OPEN_MARKETPLACE'
+              ? 'This fictional open marketplace listing accepts no real offers or asset transfers.'
+              : 'Illustrative starting price: INR ' +
+                entry.terms +
+                '. No asset transfer is offered.'
             : 'Illustrative partnership role: ' +
               entry.terms +
               '. No employment or equity is offered.',

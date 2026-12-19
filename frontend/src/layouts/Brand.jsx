@@ -7,7 +7,7 @@ export function Brand({ inverse = false }) {
     >
       <img src={ventureBidLogo} alt="" width="36" height="36" className="size-9 shrink-0" />
       <span>
-        Venture<span className={inverse ? 'text-violet-500' : 'text-violet-700'}>Bid</span>
+        Venture<span className={inverse ? 'text-accent-rose' : 'text-primary'}>Bid</span>
       </span>
     </span>
   );
