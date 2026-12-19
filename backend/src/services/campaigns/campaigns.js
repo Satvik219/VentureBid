@@ -263,6 +263,7 @@ export function createCampaignService(
       result.activeProposalCount = count;
       result.isFounder = isFounder;
       result.isDemoPreview = !includeDemos && campaign.startup.isDemo;
+      if (result.isDemoPreview) result.demoDataRoomEnabled = true;
       result.serverTime = clock.now.toISOString();
       if (!result.isDemoPreview && campaign.offerVisibility === 'PUBLIC_TERMS')
         result.publicOffers = await this.listProposals(campaignId, userId);

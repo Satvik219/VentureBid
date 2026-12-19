@@ -92,12 +92,14 @@ export function resolveAnswer(raw, evidence) {
 
 export function createStartupChat({ database, gemini, env }) {
   const includeDemos = env.NODE_ENV !== 'production';
-  const room = (startupId, userId) => getRoom(database, startupId, userId, includeDemos);
+  const approvedDemoIds = env.PUBLIC_DEMO_STARTUP_IDS ?? [];
+  const room = (startupId, userId, db = database) =>
+    getRoom(db, startupId, userId, includeDemos, approvedDemoIds);
   const allowedIds = async (startupId, userId, ids, db = database) => {
     if (!ids.length) return new Set();
     const docs = await db.startupDocument.findMany({
       where: {
-        ...authorizedDocumentWhere(userId, includeDemos),
+        ...authorizedDocumentWhere(userId, includeDemos, approvedDemoIds),
         startupId,
         id: { in: ids },
         status: 'READY',
@@ -129,7 +131,7 @@ export function createStartupChat({ database, gemini, env }) {
         throw new AppError(503, 'GEMINI_UNAVAILABLE', 'Document AI is not configured.');
       const available = await database.startupDocument.count({
         where: {
-          ...authorizedDocumentWhere(userId, includeDemos),
+          ...authorizedDocumentWhere(userId, includeDemos, approvedDemoIds),
           startupId,
           status: 'READY',
           allowAi: true,
@@ -150,6 +152,7 @@ export function createStartupChat({ database, gemini, env }) {
           startupId,
           userId,
           includeDemos,
+          approvedDemoIds,
           question,
           vector,
           model: gemini.embeddingModel,
@@ -191,7 +194,7 @@ export function createStartupChat({ database, gemini, env }) {
       const result = await database.$transaction(async (tx) => {
         // Revocation aur delete isi startup lock par serialize hote hain.
         await tx.$queryRaw`SELECT id FROM startups WHERE id=${startupId}::uuid FOR SHARE`;
-        await getRoom(tx, startupId, userId, includeDemos);
+        await room(startupId, userId, tx);
         const current = await allowedIds(startupId, userId, contextDocumentIds, tx);
         if (current.size !== contextDocumentIds.length) throw accessChanged();
         return tx.dataRoomChat.create({

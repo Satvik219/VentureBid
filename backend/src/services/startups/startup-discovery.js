@@ -20,6 +20,7 @@ export function createStartupDiscovery(
   const view = (row) => ({
     ...startupView(row, storage),
     isDemoPreview: !includeDemos && row.isDemo,
+    ...(!includeDemos && row.isDemo && { demoDataRoomEnabled: true }),
   });
 
   return {

@@ -14,7 +14,7 @@ The read-only development inventory contains 3 users, 16 published startups, 16 
 
 The image records include 48 Cloudinary public IDs and stored delivery URLs, plus four bundled demo cover references for DockTrace, FieldKind, QuietDesk and VoltCrew. All 48 stored Cloudinary URLs returned successful image responses in the development audit. The plan prints public IDs and delivery types for the selected records. Authenticated delivery URLs stay out of its report. Import preserves both the stored URL and public ID. Production needs access to the same Cloudinary assets, including private PDFs and any proposal attachments selected later.
 
-The public showcase preserves `isDemo=true`. Once the rollout is deployed, set `PUBLIC_DEMO_STARTUP_IDS` in Render to the comma-separated UUIDs from the approved and verified production batch. Eligible records must also be published and public. Startup and opportunity pages label them as fictional. Production demo campaigns are read-only, and the showcase allowlist leaves data-room access disabled.
+The public showcase preserves `isDemo=true`. Set `PUBLIC_DEMO_STARTUP_IDS` in Render to the comma-separated UUIDs from the approved and verified production batch. Eligible records must also be published and public. Startup and opportunity pages label them as fictional. Production demo campaigns are read-only. After deploying the demo document update, signed-in visitors can open public-approved demo PDFs and ask questions using those approved documents. Private or participant-only documents, restricted recipients and term sheets stay outside this showcase access.
 
 ## Read-only review and backup
 
@@ -55,4 +55,6 @@ Run post-import database verification, deploy the backend and frontend revision,
 
 The migration was rehearsed on two disposable PostgreSQL databases with VentureBid's existing schema. The rehearsal verified backup catalog validation, missing-owner rejection, verified identity remapping, preservation of original IDs and demo flags, proposal and revision relationships, PDF vector chunks, an acquisition bid and its highest bidder, duplicate detection, and repeat verification from the ledger.
 
-Production database access, its backup, counts, conflict checks and account mappings are pending receipt of the local production connection setting. The public API result was checked independently. The rehearsal performed no production writes.
+The supplied production connection identifies the same Supabase project and database as both development connection settings. Read-only verification found all 16 demo startups and associated records already in that database. The seeded demo account owns all 16, and the ShelfSignal bid points to an existing account. The import command rejects the shared source and target. The live API still reports zero public startups. Keep the existing owner relationships until the operator approves the showcase rollout or requests an explicit ownership change.
+
+A custom-format backup of the shared `public` schema was created through the session pooler with TLS hostname verification. The archive passed full read-back through `pg_restore` without connecting to a restore target. Keep the archive private because it contains production data.

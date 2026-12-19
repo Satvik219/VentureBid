@@ -210,9 +210,13 @@ function CampaignBody({ campaignId, auctionRoom }) {
     campaign.status !== 'DRAFT' &&
     campaign.sellingMode !== 'OPEN_MARKETPLACE';
   const documentsInSidebar = auctionRoom || campaign.type !== 'ACQUISITION';
-  const dataRoom = !campaign.isDemoPreview && campaign.startupId && (
-    <StartupDataRoom startupId={campaign.startupId} inSidebar={documentsInSidebar} />
-  );
+  const dataRoom = (!campaign.isDemoPreview || campaign.demoDataRoomEnabled) &&
+    campaign.startupId && (
+      <StartupDataRoom
+        startupId={campaign.startupId}
+        inSidebar={documentsInSidebar || campaign.isDemoPreview}
+      />
+    );
   return (
     <main className="site-container py-8 sm:py-10">
       <Link
@@ -268,39 +272,42 @@ function CampaignBody({ campaignId, auctionRoom }) {
       </p>
       <div className="mt-7" id="listing-preview">
         {campaign.isDemoPreview ? (
-          <section className="card">
-            <p className="text-sm text-muted-foreground">
-              This fictional campaign is available as a read-only demo.
-            </p>
-            {campaign.type === 'ACQUISITION' && (
-              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                <div>
-                  <dt>Assets included</dt>
-                  <dd>{campaign.acquisitionDetails?.assetsIncluded?.join(', ')}</dd>
-                </div>
-                {campaign.acquisitionDetails?.startingPricePaise != null && (
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <section className="card">
+              <p className="text-sm text-muted-foreground">
+                This fictional campaign is available as a read-only demo.
+              </p>
+              {campaign.type === 'ACQUISITION' && (
+                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                   <div>
-                    <dt>Example starting price</dt>
-                    <dd>{money(campaign.acquisitionDetails.startingPricePaise)}</dd>
+                    <dt>Assets included</dt>
+                    <dd>{campaign.acquisitionDetails?.assetsIncluded?.join(', ')}</dd>
                   </div>
-                )}
-                {campaign.acquisitionDetails?.hasHighestBid && (
-                  <div>
-                    <dt>Recorded demo bid</dt>
-                    <dd>{money(campaign.acquisitionDetails.currentBidPaise)}</dd>
-                  </div>
-                )}
-                {(campaign.endsAt || campaign.offersCloseAt) && (
-                  <div>
-                    <dt>Demo deadline</dt>
-                    <dd>
-                      {new Date(campaign.endsAt ?? campaign.offersCloseAt).toLocaleDateString()}
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            )}
-          </section>
+                  {campaign.acquisitionDetails?.startingPricePaise != null && (
+                    <div>
+                      <dt>Example starting price</dt>
+                      <dd>{money(campaign.acquisitionDetails.startingPricePaise)}</dd>
+                    </div>
+                  )}
+                  {campaign.acquisitionDetails?.hasHighestBid && (
+                    <div>
+                      <dt>Recorded demo bid</dt>
+                      <dd>{money(campaign.acquisitionDetails.currentBidPaise)}</dd>
+                    </div>
+                  )}
+                  {(campaign.endsAt || campaign.offersCloseAt) && (
+                    <div>
+                      <dt>Demo deadline</dt>
+                      <dd>
+                        {new Date(campaign.endsAt ?? campaign.offersCloseAt).toLocaleDateString()}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              )}
+            </section>
+            {dataRoom}
+          </div>
         ) : campaign.sellingMode === 'OPEN_MARKETPLACE' ? (
           <MarketplaceOffersPanel campaign={campaign} onAccepted={retry} />
         ) : auctionLink && !auctionRoom ? (
@@ -347,7 +354,7 @@ function CampaignBody({ campaignId, auctionRoom }) {
           </div>
         )}
       </div>
-      {!documentsInSidebar && dataRoom}
+      {!documentsInSidebar && !campaign.isDemoPreview && dataRoom}
     </main>
   );
 }

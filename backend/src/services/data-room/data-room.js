@@ -36,8 +36,10 @@ export function createDataRoom({
   notifyConnected = async () => {},
 }) {
   const includeDemos = env.NODE_ENV !== 'production';
-  const docWhere = (userId) => authorizedDocumentWhere(userId, includeDemos);
-  const room = (startupId, userId, db = database) => getRoom(db, startupId, userId, includeDemos);
+  const approvedDemoIds = env.PUBLIC_DEMO_STARTUP_IDS ?? [];
+  const docWhere = (userId) => authorizedDocumentWhere(userId, includeDemos, approvedDemoIds);
+  const room = (startupId, userId, db = database) =>
+    getRoom(db, startupId, userId, includeDemos, approvedDemoIds);
   async function getDoc(id, userId, select = metadata) {
     const document = await database.startupDocument.findFirst({
       where: { id, ...docWhere(userId) },

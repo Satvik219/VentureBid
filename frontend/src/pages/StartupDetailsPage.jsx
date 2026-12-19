@@ -61,7 +61,9 @@ export function StartupDetailsPage({ preview = false }) {
               </div>
             )}
             <StartupContent startup={data.startup} />
-            {!data.startup.isDemoPreview && <StartupDataRoom startupId={data.startup.id} />}
+            {(!data.startup.isDemoPreview || data.startup.demoDataRoomEnabled) && (
+              <StartupDataRoom startupId={data.startup.id} />
+            )}
           </>
         )
       )}
