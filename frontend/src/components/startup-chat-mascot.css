@@ -21,7 +21,7 @@
   z-index: 1;
   box-sizing: border-box;
   width: max-content;
-  max-width: min(9rem, calc(100vw - 5rem));
+  max-width: min(calc(9rem + 10px), calc(100vw - 5rem));
   padding: 0.4rem 0.65rem;
   border: 1px solid var(--border);
   border-radius: 0.75rem;
