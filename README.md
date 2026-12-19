@@ -44,6 +44,6 @@ VentureBid brings together startup discovery, funding and partnership proposals,
 
 ![RAG answer with a supporting document citation](docs/images/venturebid-rag-answer.png)
 
-## Demo notice
+## Demo 
 
 Examples above are illustrative. Initially, funding bids are non-binding and financial settlements are simulated. Demo proposals and bids are practice interactions; no money or assets change hands through the demo.
