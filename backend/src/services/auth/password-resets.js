@@ -39,7 +39,9 @@ const invalidOtp = () =>
 export function createPasswordResetService(database, redis, emailService, secret) {
   const emailDigest = (email) => createHash('sha256').update(email).digest('hex');
   const otpDigest = (email, otp) =>
-    createHmac('sha256', secret).update(`venturebid:password-reset:v1:${email}:${otp}`).digest('hex');
+    createHmac('sha256', secret)
+      .update(`venturebid:password-reset:v1:${email}:${otp}`)
+      .digest('hex');
   const otpKey = (email) => `venturebid:password-reset:otp:${emailDigest(email)}`;
 
   async function request(email) {

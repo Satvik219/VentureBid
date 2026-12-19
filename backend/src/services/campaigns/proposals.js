@@ -30,11 +30,13 @@ async function requireTermSheet(tx, id, startupId, userId) {
     throw new AppError(404, 'TERM_SHEET_NOT_FOUND', 'The selected term sheet is unavailable.');
 }
 
-export function createProposalService(database) {
+export function createProposalService(database, includeDemos = true) {
   async function lockCampaign(tx, campaignId) {
-    const [campaign] =
-      await tx.$queryRaw`SELECT * FROM campaigns WHERE id = ${campaignId}::uuid FOR UPDATE`;
-    if (!campaign) throw notFound();
+    const [campaign] = await tx.$queryRaw`
+        SELECT c.*, s.status AS startup_status, s.visibility AS startup_visibility, s.is_demo
+        FROM campaigns c JOIN startups s ON s.id = c.startup_id WHERE c.id = ${campaignId}::uuid FOR UPDATE OF c
+      `;
+    if (!campaign || (!includeDemos && campaign.is_demo)) throw notFound();
     const [clock] = await tx.$queryRaw`SELECT clock_timestamp() AS now`;
     return { campaign, now: clock.now };
   }
@@ -48,7 +50,13 @@ export function createProposalService(database) {
           tx,
           { userId, campaignId, scope, key, payload: input, successStatus: 201 },
           async () => {
-            if (campaign.type !== type) throw notFound();
+            if (
+              campaign.type !== type ||
+              campaign.visibility !== 'PUBLIC' ||
+              campaign.startup_status !== 'PUBLISHED' ||
+              campaign.startup_visibility !== 'PUBLIC'
+            )
+              throw notFound();
             if (campaign.founder_id === userId)
               throw new AppError(
                 403,
@@ -197,6 +205,8 @@ export function createProposalService(database) {
         async () => {
           if (campaign.status !== 'ACTIVE' || campaign.ends_at <= now || row.status !== 'ACTIVE')
             throw conflict('PROPOSAL_CLOSED', 'This proposal can no longer be revised.');
+          if (campaign.startup_status !== 'PUBLISHED' || campaign.startup_visibility !== 'PUBLIC')
+            throw notFound();
           const previous = await tx[model].findUnique({ where: { id: proposalId } });
           const { termSheetId, ...termsInput } = input;
           const data =

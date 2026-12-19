@@ -1,0 +1,25 @@
+# Phase 8 security audit
+
+Reviewed application authorization, browser trust boundaries, data-room access, mutation consistency, provider handling and deployment configuration. Validation used synthetic data for writes and a dedicated PostgreSQL and Redis test environment.
+
+| Finding                                                                            | Impact                                                                                      | Resolution                                                                                                                                                               |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A founder could archive or privatize a startup with an open campaign               | Discovery, direct campaign reads and bid acceptance could disagree about listing visibility | Block the startup transition while a campaign is active or scheduled. Serialize publishing with startup changes and recheck the parent for public reads and submissions. |
+| Socket.IO had a CORS configuration but lacked a transport request origin check     | The WebSocket transport did not inherit the browser-origin rules for polling                | Match the exact configured browser origins at handshake and retain token and room authorization checks. Origin-less native clients still need authentication.            |
+| Direct acquisition and proposal paths did not consistently enforce demo visibility | Production could expose demo data through a known direct identifier                         | Apply the same production demo policy to bid reads, bid and proxy writes, proposal submissions and Socket.IO rooms.                                                      |
+| Windows-generated lock omitted native packages used for deployment                 | Linux installs could complete while the Vite build failed at Rollup startup                 | Restore platform-specific optional package entries at the existing locked versions and record npm registry integrity metadata.                                           |
+| The Google sign-in widget could extend outside a narrow viewport                   | Login and registration could scroll horizontally on small devices                           | Use the widget's available width and update it when the container resizes.                                                                                               |
+| Remote transactions expired during registration and PDF upload verification        | The browser received an opaque internal error                                               | Bound Prisma's interactive transaction wait and execution budgets to accommodate remote round trips. Return a retryable 503 if a transaction remains unavailable.        |
+
+## Controls reviewed
+
+- Registration, login, refresh and reset are rate limited. Password-reset responses avoid account enumeration. OTP verification uses a Redis-backed one-time state and password changes revoke existing sessions.
+- Protected routes verify the bearer token and backing session. Refresh requests also require an allowed browser origin and the application header. Refresh cookies use HttpOnly, HTTPS in production, and an explicit SameSite setting.
+- Startup uploads use bounded endpoints and validate actual image type. Data-room documents use private Cloudinary storage and authorized, proxied PDF responses. Grant scope is checked against each startup. Retrieval and citations use the currently authorized document set. The chat result must pass validation before it returns to the browser.
+- Public auction payloads omit private proxy ceilings and bidder identifiers. Authorization remains attached to write endpoints even when the browser receives a public auction event. SQL row locks and idempotency keys arbitrate concurrent changes.
+- Campaign changes and outbox writes share a transaction. Worker retries can repeat delivery, so durable notifications have deduplication and view code refreshes authoritative state from the API.
+- The production dependency audit returned zero advisories for the installed dependency graph. The GitHub workflow repeats the high severity gate on changes. See the test report for measured checks and gaps.
+
+## Remaining verification
+
+Run sign-in and session renewals from the deployed HTTPS origin, prove real OTP inbox delivery, verify the managed Redis persistence policy and exercise production-only demo filtering against the deployed services. The current development Redis reports `volatile-lru`. Use a production instance that supports `noeviction` for BullMQ. Production domains, provider dashboard controls and hosted pipeline status require the actual hosting setup.

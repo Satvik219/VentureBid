@@ -33,6 +33,7 @@ export function GoogleSignIn({ clientId, onCredential, busy }) {
   useEffect(() => {
     if (!clientId) return;
     let active = true;
+    let observer;
     const target = element.current;
     loadGoogle()
       .then((gis) => {
@@ -41,26 +42,35 @@ export function GoogleSignIn({ clientId, onCredential, busy }) {
           client_id: clientId,
           callback: ({ credential }) => onCredential(credential),
         });
-        gis.renderButton(target, {
-          theme: 'outline',
-          size: 'large',
-          text: 'continue_with',
-          width: 280,
+        let buttonWidth;
+        observer = new ResizeObserver(([entry]) => {
+          const width = Math.min(280, Math.floor(entry.contentRect.width));
+          if (!width || width === buttonWidth) return;
+          buttonWidth = width;
+          target.replaceChildren();
+          gis.renderButton(target, {
+            theme: 'outline',
+            size: 'large',
+            text: 'continue_with',
+            width,
+          });
         });
+        observer.observe(target);
       })
       .catch(() => {
         if (active) setUnavailable(true);
       });
     return () => {
       active = false;
+      observer?.disconnect();
       target.replaceChildren();
     };
   }, [clientId, onCredential]);
 
   if (!clientId) return null;
   return (
-    <fieldset disabled={busy} inert={busy} className="grid justify-items-center">
-      <div ref={element} />
+    <fieldset disabled={busy} inert={busy} className="grid min-w-0 justify-items-center">
+      <div ref={element} className="flex w-full min-w-0 justify-center" />
       {unavailable && (
         <p role="status" className="text-sm text-muted-foreground">
           Google sign-in is currently unavailable.

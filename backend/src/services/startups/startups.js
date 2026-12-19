@@ -22,6 +22,19 @@ function validatePublication(row) {
   );
 }
 
+async function requireNoOpenCampaign(tx, startupId) {
+  const open = await tx.campaign.findFirst({
+    where: { startupId, status: { in: ['ACTIVE', 'SCHEDULED'] } },
+    select: { id: true },
+  });
+  if (open)
+    throw new AppError(
+      409,
+      'STARTUP_HAS_OPEN_CAMPAIGN',
+      'Close or cancel the open campaign first.',
+    );
+}
+
 export function createStartupService(database, storage) {
   const view = (row) => startupView(row, storage);
 
@@ -68,6 +81,7 @@ export function createStartupService(database, storage) {
         const next = { ...row, ...fields };
         const data = { ...fields };
         if (row.status === 'PUBLISHED' && next.visibility === 'PRIVATE') {
+          await requireNoOpenCampaign(tx, id);
           // Visibility private karne par listing atomically public feed se hat jaati hai.
           data.status = 'DRAFT';
           data.publishedAt = null;
@@ -103,6 +117,7 @@ export function createStartupService(database, storage) {
             'Only published listings can be archived.',
           );
         }
+        await requireNoOpenCampaign(tx, id);
         return view(
           await tx.startup.update({
             where: { id },

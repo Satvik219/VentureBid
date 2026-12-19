@@ -69,7 +69,7 @@ async function lockMarketplace(tx, campaignId, includeDemos = true) {
   if (!row) throw notFound();
   const campaign = await tx.campaign.findUnique({
     where: { id: campaignId },
-    include: { startup: { select: { isDemo: true } } },
+    include: { startup: { select: { isDemo: true, status: true, visibility: true } } },
   });
   if (campaign.sellingMode !== OPEN || (!includeDemos && campaign.startup.isDemo)) throw notFound();
   const [clock] = await tx.$queryRaw`SELECT clock_timestamp() AS now`;
@@ -146,6 +146,8 @@ export async function rejectRemainingOffers(tx, campaign, actorId) {
 function assertCanSubmit(campaign, userId, now) {
   if (
     campaign.visibility !== 'PUBLIC' ||
+    campaign.startup.status !== 'PUBLISHED' ||
+    campaign.startup.visibility !== 'PUBLIC' ||
     campaign.status !== 'ACTIVE' ||
     (campaign.offersCloseAt && campaign.offersCloseAt <= now)
   )

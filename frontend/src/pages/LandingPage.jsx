@@ -197,8 +197,8 @@ export function LandingPage() {
           <FileText size={23} className="text-primary" aria-hidden="true" />
           <h2 className="mt-3 text-xl font-semibold">Ask This Startup</h2>
           <p className="mt-2 text-sm leading-6 text-charcoal">
-            Ask questions about documents a founder has shared with you and follow citations back
-            to the relevant PDF pages.
+            Ask questions about documents a founder has shared with you and follow citations back to
+            the relevant PDF pages.
           </p>
           <Link
             to="/how-it-works#ask-this-startup"

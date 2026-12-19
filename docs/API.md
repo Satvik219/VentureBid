@@ -2,16 +2,16 @@
 
 ## Phase 7 routes
 
-| Endpoint | Purpose |
-| --- | --- |
-| GET /auctions/live, /auctions/upcoming, /auctions/closed | Search and filter by status, industry, stage, dates, starting price and current bid. Price bounds are paise strings. |
-| GET /auctions/:campaignId and /auctions/:campaignId/participants | Public room metadata and approximate distinct viewers |
-| PUT /campaigns/:campaignId/proxy-bid | Existing private proxy maximum accepts optional incrementPaise |
-| POST /campaigns/:campaignId/compare-proposals | Founder-only comparison of two to six proposalIds and an optional term-sheet question |
-| GET, POST /watchlist and DELETE /watchlist/:id | Manage the caller's saved startupId or campaignId records |
-| GET /notifications and PATCH /notifications/:id/read or /notifications/read-all | Private feed with unread count and read controls |
-| GET /dashboard/overview, /dashboard/my-startups, /dashboard/my-campaigns, /dashboard/my-proposals | Owner and participant activity |
-| GET /dashboard/my-bids, /dashboard/my-active-auctions, /dashboard/my-proxy-bids, /dashboard/my-acquisition-offers, /dashboard/selected-deals | Private auction and negotiation activity |
+| Endpoint                                                                                                                                     | Purpose                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| GET /auctions/live, /auctions/upcoming, /auctions/closed                                                                                     | Search and filter by status, industry, stage, dates, starting price and current bid. Price bounds are paise strings. |
+| GET /auctions/:campaignId and /auctions/:campaignId/participants                                                                             | Public room metadata and approximate distinct viewers                                                                |
+| PUT /campaigns/:campaignId/proxy-bid                                                                                                         | Existing private proxy maximum accepts optional incrementPaise                                                       |
+| POST /campaigns/:campaignId/compare-proposals                                                                                                | Founder-only comparison of two to six proposalIds and an optional term-sheet question                                |
+| GET, POST /watchlist and DELETE /watchlist/:id                                                                                               | Manage the caller's saved startupId or campaignId records                                                            |
+| GET /notifications and PATCH /notifications/:id/read or /notifications/read-all                                                              | Private feed with unread count and read controls                                                                     |
+| GET /dashboard/overview, /dashboard/my-startups, /dashboard/my-campaigns, /dashboard/my-proposals                                            | Owner and participant activity                                                                                       |
+| GET /dashboard/my-bids, /dashboard/my-active-auctions, /dashboard/my-proxy-bids, /dashboard/my-acquisition-offers, /dashboard/selected-deals | Private auction and negotiation activity                                                                             |
 
 Startup discovery also accepts sellingMode, campaignStatus, fundingMin, fundingMax, priceMin, priceMax, ending=1, and semantic=1.
 
@@ -30,19 +30,19 @@ Funding proposal submissions and revisions can include termSheetId for a PDF sha
 
 All routes are below `/api/v1` and require a bearer session. Founders manage requests and documents for their own listings. The data room and status responses expose metadata only.
 
-| Method | Path | Behavior |
-| --- | --- | --- |
-| GET | `/startups/:startupId/data-room` | Returns the caller's visible documents, room role and request status. |
-| POST | `/startups/:startupId/access-requests` | Creates or returns the caller's existing access request. |
-| GET | `/startups/:startupId/access-requests` | Lists access requests for the founder. |
-| PATCH | `/access-requests/:requestId` | Accepts `status` of `APPROVED`, `REJECTED` or `REVOKED`. |
-| POST | `/startups/:startupId/documents` | Accepts PDF multipart fields `file`, `type`, `visibility` and `allowAi`. Private term sheets also require `restrictedUserId`. |
-| GET | `/startups/:startupId/documents` | Lists current authorized document metadata. |
-| GET | `/documents/:documentId/status` | Returns authorized document metadata and indexing status. |
-| GET | `/documents/:documentId/access` | Proxies authorized PDF bytes without exposing a provider URL. |
-| DELETE | `/documents/:documentId` | Invalidates a founder-owned document and queues provider cleanup. |
-| POST | `/startups/:startupId/chat` | Takes `question` and returns an answer, evidence status, citations, limitations and suggestions. |
-| GET | `/startups/:startupId/chat/history` | Returns a bounded history filtered by current source permissions. |
+| Method | Path                                   | Behavior                                                                                                                      |
+| ------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/startups/:startupId/data-room`       | Returns the caller's visible documents, room role and request status.                                                         |
+| POST   | `/startups/:startupId/access-requests` | Creates or returns the caller's existing access request.                                                                      |
+| GET    | `/startups/:startupId/access-requests` | Lists access requests for the founder.                                                                                        |
+| PATCH  | `/access-requests/:requestId`          | Accepts `status` of `APPROVED`, `REJECTED` or `REVOKED`.                                                                      |
+| POST   | `/startups/:startupId/documents`       | Accepts PDF multipart fields `file`, `type`, `visibility` and `allowAi`. Private term sheets also require `restrictedUserId`. |
+| GET    | `/startups/:startupId/documents`       | Lists current authorized document metadata.                                                                                   |
+| GET    | `/documents/:documentId/status`        | Returns authorized document metadata and indexing status.                                                                     |
+| GET    | `/documents/:documentId/access`        | Proxies authorized PDF bytes without exposing a provider URL.                                                                 |
+| DELETE | `/documents/:documentId`               | Invalidates a founder-owned document and queues provider cleanup.                                                             |
+| POST   | `/startups/:startupId/chat`            | Takes `question` and returns an answer, evidence status, citations, limitations and suggestions.                              |
+| GET    | `/startups/:startupId/chat/history`    | Returns a bounded history filtered by current source permissions.                                                             |
 
 Startup media uses `GET /startups/image-limits`, `POST /startups/:id/images/:kind`, and `DELETE /startups/:id/images/:imageId`. Send one `image` file per POST, and include `?replace=<imageId>` to replace an existing slot. `DELETE /startups/:id` applies to owner drafts with no campaigns or documents. See [media uploads](CLOUDINARY_UPLOADS.md) and [data room security](DATA_ROOM_SECURITY.md).
 
@@ -50,10 +50,10 @@ The API base path is `/api/v1`. Authenticated routes use the existing VentureBid
 
 ## Password reset
 
-| Method | Path | Body | Notes |
-| ------ | ---- | ---- | ----- |
-| `POST` | `/auth/forgot-password` | `{ "email": "founder@example.com" }` | Sends a six-digit code when the account exists. The same generic `202` response is returned for unknown emails. |
-| `POST` | `/auth/reset-password` | `{ "email": "founder@example.com", "otp": "123456", "password": "new-long-password", "confirmPassword": "new-long-password" }` | Code expires after 10 minutes, allows at most five attempts, and is consumed once. A successful reset revokes all existing sessions. |
+| Method | Path                    | Body                                                                                                                           | Notes                                                                                                                                |
+| ------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST` | `/auth/forgot-password` | `{ "email": "founder@example.com" }`                                                                                           | Sends a six-digit code when the account exists. The same generic `202` response is returned for unknown emails.                      |
+| `POST` | `/auth/reset-password`  | `{ "email": "founder@example.com", "otp": "123456", "password": "new-long-password", "confirmPassword": "new-long-password" }` | Code expires after 10 minutes, allows at most five attempts, and is consumed once. A successful reset revokes all existing sessions. |
 
 Redis stores only an HMAC of each OTP. The API also rate-limits reset requests by IP and applies a per-email resend cooldown. Configure all `SMTP_*` values in `backend/.env` before enabling email delivery; keep the credentials private.
 

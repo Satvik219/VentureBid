@@ -87,11 +87,9 @@ export function dataRoomRoutes({ dataRoom, chat, protect, mutationLimit, chatLim
     receive,
     validateBody(uploadSchema),
     async (req, res) => {
-      res
-        .status(201)
-        .json({
-          document: await dataRoom.upload(req.params.startupId, req.userId, req.file, req.body),
-        });
+      res.status(201).json({
+        document: await dataRoom.upload(req.params.startupId, req.userId, req.file, req.body),
+      });
     },
   );
   router.get('/documents/:documentId/status', protect, async (req, res) =>

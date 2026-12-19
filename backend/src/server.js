@@ -31,6 +31,7 @@ const realtime = createCampaignSocketServer(server, {
   origins: env.CLIENT_ORIGINS,
   redis,
   presence: auctionPresence,
+  includeDemos: env.NODE_ENV !== 'production',
 });
 await realtime.ready;
 server.listen(env.PORT, env.HOST, () => {

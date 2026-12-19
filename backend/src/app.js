@@ -171,8 +171,8 @@ export function createApp({
     API_PREFIX,
     campaignRoutes({
       campaigns: createCampaignService(database, startupStorage, env.NODE_ENV !== 'production'),
-      proposals: createProposalService(database),
-      acquisitions: createAcquisitionService(database),
+      proposals: createProposalService(database, includeDemos),
+      acquisitions: createAcquisitionService(database, includeDemos),
       marketplace,
       database,
       protect,

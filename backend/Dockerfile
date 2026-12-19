@@ -1,15 +1,15 @@
-FROM node:24-bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+FROM node:24-bookworm
 WORKDIR /app
-ENV NODE_ENV=production
-ENV HOST=0.0.0.0
 COPY package.json package-lock.json ./
-COPY backend/package.json ./backend/
-COPY frontend/package.json ./frontend/
-RUN npm ci --workspace backend --omit=dev
-COPY backend ./backend
-COPY shared ./shared
-RUN npm run db:generate
+COPY backend/package.json backend/package.json
+COPY frontend/package.json frontend/package.json
+RUN npm ci --omit=dev -w backend
+COPY backend/prisma.config.js backend/prisma.config.js
+COPY backend/prisma backend/prisma
+RUN npm run db:generate -w backend
+COPY backend/src backend/src
+COPY shared shared
 USER node
+WORKDIR /app/backend
 EXPOSE 4000
-CMD ["npm", "run", "start", "-w", "backend"]
+CMD ["node", "src/server.js"]

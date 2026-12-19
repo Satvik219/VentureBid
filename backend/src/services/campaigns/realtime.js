@@ -14,10 +14,14 @@ const offerAliases = {
 
 export function createCampaignSocketServer(
   httpServer,
-  { sessions, database, origins, redis, presence },
+  { sessions, database, origins, redis, presence, includeDemos = true },
 ) {
   const io = new Server(httpServer, {
     cors: { origin: origins, credentials: true, methods: ['GET', 'POST'] },
+    allowRequest(request, callback) {
+      const origin = request.headers.origin;
+      callback(null, !origin || origins.includes(origin));
+    },
   });
   const subscriber = redis.duplicate({ enableOfflineQueue: true, maxRetriesPerRequest: null });
   presence?.bind(io);
@@ -46,15 +50,20 @@ export function createCampaignSocketServer(
           if (!/^[0-9a-f-]{36}$/i.test(campaignId ?? '')) return acknowledge({ ok: false });
           const [campaign] = await database.$queryRaw`
           SELECT c.id, c.visibility, c.status, c.founder_id, c.type, c.selling_mode,
+            s.status AS startup_status, s.visibility AS startup_visibility, s.is_demo,
             EXISTS(SELECT 1 FROM funding_proposals p WHERE p.campaign_id = c.id AND p.investor_id = ${userId}::uuid)
             OR EXISTS(SELECT 1 FROM partnership_proposals p WHERE p.campaign_id = c.id AND p.candidate_id = ${userId}::uuid)
             OR EXISTS(SELECT 1 FROM acquisition_bids b WHERE b.campaign_id = c.id AND b.bidder_id = ${userId}::uuid)
             OR EXISTS(SELECT 1 FROM proxy_bids b WHERE b.campaign_id = c.id AND b.bidder_id = ${userId}::uuid) AS participant
-          FROM campaigns c WHERE c.id = ${campaignId}::uuid
+          FROM campaigns c JOIN startups s ON s.id = c.startup_id WHERE c.id = ${campaignId}::uuid
         `;
           if (
             !campaign ||
-            ((campaign.visibility !== 'PUBLIC' || campaign.status === 'DRAFT') &&
+            (!includeDemos && campaign.is_demo) ||
+            ((campaign.visibility !== 'PUBLIC' ||
+              campaign.status === 'DRAFT' ||
+              campaign.startup_status !== 'PUBLISHED' ||
+              campaign.startup_visibility !== 'PUBLIC') &&
               campaign.founder_id !== userId &&
               !campaign.participant)
           ) {

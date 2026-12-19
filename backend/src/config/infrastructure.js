@@ -7,6 +7,7 @@ import { SERVICE_TIMEOUT_MS } from '../constants/security.js';
 
 export function createDatabase(databaseUrl) {
   return new PrismaClient({
+    transactionOptions: { maxWait: 5_000, timeout: 10_000 },
     adapter: new PrismaPg({
       connectionString: databaseUrl,
       connectionTimeoutMillis: SERVICE_TIMEOUT_MS,

@@ -97,22 +97,44 @@ export function AuthPage({ signUp = false }) {
             />
           </FormField>
           <FormField id="password" label="Password" error={errors.password?.message}>
-            <span className="relative block"><input
-              id="password"
-              type={passwordVisible ? 'text' : 'password'}
-              autoComplete={signUp ? 'new-password' : 'current-password'}
-              className="field pr-12"
-              aria-invalid={!!errors.password}
-              aria-describedby={errors.password ? 'password-error' : undefined}
-              {...register('password', {
-                required: 'Enter your password.',
-                ...(signUp && { minLength: { value: 12, message: 'Use at least 12 characters.' } }),
-                validate: (value) =>
-                  new TextEncoder().encode(value).length <= 72 || 'Use 72 UTF-8 bytes or fewer.',
-              })}
-            /><button type="button" aria-label={passwordVisible ? 'Hide password' : 'Show password'} onClick={() => setPasswordVisible((visible)=>!visible)} className="absolute right-1 top-1 grid size-10 place-items-center rounded-lg border border-violet-200 bg-white text-muted-foreground hover:bg-violet-50"><span className="sr-only">{passwordVisible ? 'Hide password' : 'Show password'}</span>{passwordVisible ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span>
+            <span className="relative block">
+              <input
+                id="password"
+                type={passwordVisible ? 'text' : 'password'}
+                autoComplete={signUp ? 'new-password' : 'current-password'}
+                className="field pr-12"
+                aria-invalid={!!errors.password}
+                aria-describedby={errors.password ? 'password-error' : undefined}
+                {...register('password', {
+                  required: 'Enter your password.',
+                  ...(signUp && {
+                    minLength: { value: 12, message: 'Use at least 12 characters.' },
+                  }),
+                  validate: (value) =>
+                    new TextEncoder().encode(value).length <= 72 || 'Use 72 UTF-8 bytes or fewer.',
+                })}
+              />
+              <button
+                type="button"
+                aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+                onClick={() => setPasswordVisible((visible) => !visible)}
+                className="absolute right-1 top-1 grid size-10 place-items-center rounded-lg border border-violet-200 bg-white text-muted-foreground hover:bg-violet-50"
+              >
+                <span className="sr-only">
+                  {passwordVisible ? 'Hide password' : 'Show password'}
+                </span>
+                {passwordVisible ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </span>
           </FormField>
-          {!signUp && <Link className="text-right text-sm font-semibold text-primary hover:underline" to="/forgot-password">Forgot password?</Link>}
+          {!signUp && (
+            <Link
+              className="text-right text-sm font-semibold text-primary hover:underline"
+              to="/forgot-password"
+            >
+              Forgot password?
+            </Link>
+          )}
           {failure && (
             <p role="alert" className="field-error">
               {failure}
@@ -125,7 +147,9 @@ export function AuthPage({ signUp = false }) {
         </form>
         {googleClientId && (
           <div className="mt-6 border-t border-border pt-6">
-            <p className="mb-4 text-center text-xs font-medium text-muted-foreground">or continue with</p>
+            <p className="mb-4 text-center text-xs font-medium text-muted-foreground">
+              or continue with
+            </p>
             <GoogleSignIn clientId={googleClientId} onCredential={googleSignIn} busy={busy} />
           </div>
         )}

@@ -32,6 +32,12 @@ export function handleError(error, _request, response, next) {
       },
     });
   }
+  if (error.name === 'PrismaClientKnownRequestError' && error.code === 'P2028') {
+    console.error('Database transaction unavailable', { code: error.code });
+    return response.status(503).json({
+      error: { code: 'DATABASE_BUSY', message: 'The database is temporarily busy. Please retry.' },
+    });
+  }
   // Prisma/provider messages request values include kar sakte hain; logs me sirf error class aur code rakho.
   console.error('Request failed', { name: error.name, code: error.code });
   return response.status(500).json({

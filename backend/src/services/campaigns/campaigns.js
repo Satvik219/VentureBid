@@ -3,6 +3,9 @@
 import { AppError } from '../../utils/app-error.js';
 import { runIdempotent } from './idempotency.js';
 import { rejectRemainingOffers } from './marketplace-offers.js';
+import { lockOwnedStartup } from '../startups/startup-ownership.js';
+
+const publicStartup = { status: 'PUBLISHED', visibility: 'PUBLIC' };
 
 const campaignInclude = {
   fundingDetails: true,
@@ -16,6 +19,8 @@ const campaignInclude = {
       industry: true,
       stage: true,
       isDemo: true,
+      status: true,
+      visibility: true,
       images: {
         orderBy: [{ kind: 'asc' }, { position: 'asc' }],
         select: { id: true, kind: true, position: true, publicId: true },
@@ -89,7 +94,12 @@ const campaignView = (campaign, userId, storage) => {
       isFounder || campaign.minimumOfferPublic ? jsonPaise(minimumOfferPaise) : null,
     ...(isFounder && { acceptedOfferId }),
     startup: safeCampaign.startup && {
-      ...safeCampaign.startup,
+      id: safeCampaign.startup.id,
+      name: safeCampaign.startup.name,
+      tagline: safeCampaign.startup.tagline,
+      industry: safeCampaign.startup.industry,
+      stage: safeCampaign.startup.stage,
+      isDemo: safeCampaign.startup.isDemo,
       images: (safeCampaign.startup.images ?? []).map(({ publicId, ...image }) => ({
         ...image,
         url: storage?.url(publicId) ?? null,
@@ -153,15 +163,18 @@ export function createCampaignService(database, storage, includeDemos = true) {
 
   return {
     async list({ type, status, startupId, sellingMode, page, limit }, userId) {
+      const publicCampaign = {
+        visibility: 'PUBLIC',
+        status: { not: 'DRAFT' },
+        startup: publicStartup,
+      };
       const where = {
         ...(!includeDemos && { startup: { isDemo: false } }),
         ...(type && { type }),
         ...(sellingMode && { sellingMode }),
         ...(startupId && { startupId }),
         ...(status && { status }),
-        ...(userId
-          ? { OR: [{ visibility: 'PUBLIC', status: { not: 'DRAFT' } }, { founderId: userId }] }
-          : { visibility: 'PUBLIC', status: { not: 'DRAFT' } }),
+        OR: userId ? [publicCampaign, { founderId: userId }] : [publicCampaign],
         ...(!status && {
           status: { in: ['SCHEDULED', 'ACTIVE', 'CLOSED', 'SELECTED', 'NO_DEAL'] },
         }),
@@ -204,7 +217,10 @@ export function createCampaignService(database, storage, includeDemos = true) {
       if (
         !campaign ||
         (!includeDemos && campaign.startup.isDemo) ||
-        ((campaign.visibility !== 'PUBLIC' || campaign.status === 'DRAFT') &&
+        ((campaign.visibility !== 'PUBLIC' ||
+          campaign.status === 'DRAFT' ||
+          campaign.startup.status !== 'PUBLISHED' ||
+          campaign.startup.visibility !== 'PUBLIC') &&
           campaign.founderId !== userId)
       )
         throw ownerError();
@@ -471,6 +487,14 @@ export function createCampaignService(database, storage, includeDemos = true) {
               409,
               'INVALID_CAMPAIGN_TRANSITION',
               'Only a draft campaign can be published.',
+            );
+          // Startup lock se publish aur archive/visibility changes ek saath pass nahi ho sakte.
+          const startup = await lockOwnedStartup(tx, campaign.startupId, userId);
+          if (startup.status !== 'PUBLISHED' || startup.visibility !== 'PUBLIC')
+            throw new AppError(
+              409,
+              'STARTUP_NOT_PUBLISHED',
+              'Publish the startup before publishing a campaign.',
             );
           const [clock] = await tx.$queryRaw`SELECT clock_timestamp() AS now`;
           const open = campaign.sellingMode === privateOfferMode;

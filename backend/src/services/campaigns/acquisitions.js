@@ -33,8 +33,10 @@ async function nextRegistrationOrder(tx) {
 }
 
 async function lockAuction(tx, campaignId) {
-  const [campaign] =
-    await tx.$queryRaw`SELECT * FROM campaigns WHERE id = ${campaignId}::uuid FOR UPDATE`;
+  const [campaign] = await tx.$queryRaw`
+      SELECT c.*, s.status AS startup_status, s.visibility AS startup_visibility, s.is_demo
+      FROM campaigns c JOIN startups s ON s.id = c.startup_id WHERE c.id = ${campaignId}::uuid FOR UPDATE OF c
+    `;
   if (!campaign || campaign.type !== 'ACQUISITION' || campaign.selling_mode === 'OPEN_MARKETPLACE')
     throw notFound();
   const [details] =
@@ -48,7 +50,12 @@ async function lockAuction(tx, campaignId) {
 function assertCanParticipate({ campaign, now, userId }) {
   if (campaign.founder_id === userId)
     throw new AppError(403, 'SELLER_CANNOT_BID', 'Sellers cannot bid on their own auction.');
-  if (campaign.visibility !== 'PUBLIC') throw notFound();
+  if (
+    campaign.visibility !== 'PUBLIC' ||
+    campaign.startup_status !== 'PUBLISHED' ||
+    campaign.startup_visibility !== 'PUBLIC'
+  )
+    throw notFound();
   if (campaign.status !== 'ACTIVE' || campaign.starts_at > now || campaign.ends_at <= now) {
     throw conflict('AUCTION_NOT_OPEN', 'This auction is not accepting bids.');
   }
@@ -318,11 +325,12 @@ async function publishBidState(
   return { details: nextDetails, campaignVersion: updatedCampaign.version, extended, endAt };
 }
 
-export function createAcquisitionService(database) {
+export function createAcquisitionService(database, includeDemos = true) {
   async function transactionFor(campaignId, operation) {
     return retryTransaction(() =>
       database.$transaction(async (tx) => {
         const locked = await lockAuction(tx, campaignId);
+        if (!includeDemos && locked.campaign.is_demo) throw notFound();
         return operation(tx, locked);
       }),
     );
@@ -515,7 +523,12 @@ export function createAcquisitionService(database) {
     const { campaign, details } = await lockForRead(campaignId);
     if (campaign.founder_id === userId)
       return { proxyBid: null, minimumNextBidPaise: paise(nextAmount(details)) };
-    if (campaign.status === 'DRAFT' || campaign.visibility !== 'PUBLIC') {
+    if (
+      campaign.status === 'DRAFT' ||
+      campaign.visibility !== 'PUBLIC' ||
+      campaign.startup_status !== 'PUBLISHED' ||
+      campaign.startup_visibility !== 'PUBLIC'
+    ) {
       const participation = await database.acquisitionBid.findFirst({
         where: { campaignId, bidderId: userId },
       });
@@ -537,11 +550,14 @@ export function createAcquisitionService(database) {
   }
 
   async function lockForRead(campaignId, client = database) {
-    const [campaign] =
-      await client.$queryRaw`SELECT * FROM campaigns WHERE id = ${campaignId}::uuid`;
+    const [campaign] = await client.$queryRaw`
+        SELECT c.*, s.status AS startup_status, s.visibility AS startup_visibility, s.is_demo
+        FROM campaigns c JOIN startups s ON s.id = c.startup_id WHERE c.id = ${campaignId}::uuid
+      `;
     const details = await client.acquisitionCampaignDetails.findUnique({ where: { campaignId } });
     if (
       !campaign ||
+      (!includeDemos && campaign.is_demo) ||
       campaign.type !== 'ACQUISITION' ||
       campaign.selling_mode === 'OPEN_MARKETPLACE' ||
       !details
@@ -555,7 +571,10 @@ export function createAcquisitionService(database) {
       async (tx) => {
         const { campaign, details } = await lockForRead(campaignId, tx);
         if (
-          (campaign.status === 'DRAFT' || campaign.visibility !== 'PUBLIC') &&
+          (campaign.status === 'DRAFT' ||
+            campaign.visibility !== 'PUBLIC' ||
+            campaign.startup_status !== 'PUBLISHED' ||
+            campaign.startup_visibility !== 'PUBLIC') &&
           campaign.founder_id !== userId
         ) {
           if (!userId) throw notFound();

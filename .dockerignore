@@ -9,3 +9,10 @@ node_modules
 **/coverage
 **/tests
 load-tests
+**/*.pem
+**/*.key
+**/*.pfx
+**/.npmrc
+.agents
+.codex
+.aws

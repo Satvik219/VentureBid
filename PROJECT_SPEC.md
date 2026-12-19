@@ -67,6 +67,7 @@ After verifying each phase, commit and push the latest shareable files to [Satvi
 - The repeatable development seed identifies the old demos by their verified synthetic owner and known IDs. It provides eight labeled startups with original product artwork, closed example campaigns and optional fictional diligence PDFs.
 - Data rooms require authenticated requests. Founders control participant approval, document visibility and separate Gemini consent. Term sheets require a single approved recipient. Postgres constraints, row-level security and server authorization protect document metadata, chunks and chat history. Private PDF bytes flow through an authorized server endpoint.
 - BullMQ ingestion extracts page text, chunks it without crossing pages and verifies Gemini embedding dimensions before writing to pgvector. Ask This Startup uses authorized semantic and keyword rankings, reciprocal rank fusion, structured output and authoritative page citations. Answers remain founder-reported evidence summaries and carry limitations when sources do not establish a claim.
+
 ## Phase 6 implementation
 
 - Acquisition founders can publish immediately, schedule an auction or open a private offer listing. The existing auction engine serves both auction modes. Open Marketplace has no auction countdown, public bids or auction closure job.
@@ -79,3 +80,10 @@ After verifying each phase, commit and push the latest shareable files to [Satvi
 - Dedicated auction discovery and rooms share the existing PostgreSQL bidding, reserve, anti-sniping and closure engine. Buyers can set a private automatic increment, and room presence deduplicates authenticated viewers.
 - Funding and partnership comparisons use integer valuation calculations and restrict term-sheet review to authorized sources for selected investors.
 - Public startup discovery supports deterministic campaign filters and optional semantic ranking. Authenticated watchlists, dashboards and notifications read actual user-scoped data. [Integration](docs/INTEGRATION.md) · [Verification](PROGRESS.md)
+
+## Phase 8 implementation
+
+- Campaign publication and startup visibility changes share the startup lock. Campaign reads, proposal and bid submission, and campaign socket joins account for parent visibility and the production demo policy.
+- The local Compose app profile runs the database, Redis, migration task, API, maintenance worker and Nginx frontend. A configured remote database and Redis still allow running the app without Docker.
+- GitHub Actions checks lint, formatting, Prisma schema and migrations, API and worker startup, focused unit assertions, the Linux frontend build and production dependencies. Run the private full test suites locally.
+- [Test report](TEST_REPORT.md) · [Security audit](docs/SECURITY_AUDIT.md) · [Deployment guide](docs/DEPLOYMENT.md) · [Codebase guide](LEARN_CODEBASE.md) · [Interview guide](docs/INTERVIEW_GUIDE.md)

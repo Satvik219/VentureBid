@@ -2,12 +2,12 @@
 
 Each authenticated account has its own access request for a startup. The founder can approve or reject a pending request and revoke approved access. Approved participants can open documents that the founder shared at that level. Access is evaluated against current Postgres records on every request.
 
-| Visibility | Who can open the document |
-| --- | --- |
-| Founder only | Startup owner |
-| Public approved | Startup owner, approved participants, and authenticated users while the startup is public and published |
-| Approved participants | Startup owner and people with a current approval |
-| Private term sheet | Startup owner and the single selected participant while that participant has current approval |
+| Visibility            | Who can open the document                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| Founder only          | Startup owner                                                                                           |
+| Public approved       | Startup owner, approved participants, and authenticated users while the startup is public and published |
+| Approved participants | Startup owner and people with a current approval                                                        |
+| Private term sheet    | Startup owner and the single selected participant while that participant has current approval           |
 
 The API checks ownership before reading an upload and validates the MIME type, PDF extension, file signature, structure, size, page count and per-startup count. A private Cloudinary raw asset uses authenticated delivery. The backend alone creates a short-lived signed provider URL, proxies the PDF, and rechecks access before returning its bytes. Browser access uses a bearer-authenticated fetch and a temporary blob URL. A plain asset URL is never returned. Private PDFs are never served through an unsigned fallback.
 

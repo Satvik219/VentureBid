@@ -1,0 +1,96 @@
+name: Verify VentureBid
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: venturebid
+          POSTGRES_PASSWORD: venturebid
+          POSTGRES_DB: venturebid_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U venturebid -d venturebid_ci"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://venturebid:venturebid@127.0.0.1:5432/venturebid_ci
+      DIRECT_DATABASE_URL: postgresql://venturebid:venturebid@127.0.0.1:5432/venturebid_ci
+      REDIS_URL: redis://127.0.0.1:6379
+      CLIENT_ORIGINS: http://localhost:5173
+      HOST: 127.0.0.1
+      PORT: 4000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run db:validate -w backend
+      - run: npm run db:generate
+      - run: npm run db:deploy
+      - name: Unit checks
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { loadEnv } from './backend/src/config/env.js';
+          import { impliedValuation } from './backend/src/services/campaigns/deal-comparison.js';
+          import { fuseRankings } from './backend/src/services/data-room/retrieval.js';
+          assert.deepEqual(impliedValuation('100000000', 1000), {
+            preMoneyPaise: '900000000', postMoneyPaise: '1000000000', existingOwnershipBps: 9000
+          });
+          assert.throws(() => impliedValuation('1', 0));
+          assert.equal(fuseRankings([[{chunkId:'a'}, {chunkId:'b'}],[{chunkId:'b'}]], 60)[0].chunkId, 'b');
+          assert.throws(() => loadEnv({ ...process.env, JWT_ACCESS_SECRET: 'x', JWT_REFRESH_SECRET: 'x' }));
+          JS
+      - name: API and worker integration
+        run: |
+          export JWT_ACCESS_SECRET="$(node -p "require('crypto').randomBytes(32).toString('hex')")"
+          export JWT_REFRESH_SECRET="$(node -p "require('crypto').randomBytes(32).toString('hex')")"
+          node backend/src/server.js >api.log 2>&1 &
+          api=$!
+          node backend/src/worker.js >worker.log 2>&1 &
+          worker=$!
+          trap 'kill "$api" "$worker" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:4000/api/v1/ready && grep -q 'maintenance worker started' worker.log; then break; fi
+            if [ "$attempt" = 30 ]; then cat api.log worker.log; exit 1; fi
+            sleep 1
+          done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const base = 'http://127.0.0.1:4000/api/v1';
+          const headers = {'Content-Type':'application/json', Origin:'http://localhost:5173','X-VentureBid-Request':'1'};
+          const response = await fetch(base + '/auth/register', {
+            method: 'POST', headers, body: JSON.stringify({email:'test@example.invalid', name:'CI test', password:'unit-runner-placeholder-password'})
+          });
+          assert.equal(response.status, 201);
+          const { accessToken } = await response.json();
+          assert.equal((await fetch(base + '/dashboard/overview')).status, 401);
+          assert.equal((await fetch(base + '/dashboard/overview', {headers:{Authorization:'Bearer '+accessToken}})).status, 200);
+          assert.equal((await fetch(base + '/auctions/live')).status, 200);
+          JS
+      - run: npm run build
+      - name: Production dependency security gate
+        run: npm audit --omit=dev --audit-level=high

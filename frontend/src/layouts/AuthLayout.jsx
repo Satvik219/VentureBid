@@ -18,8 +18,21 @@ export function AuthLayout({ children }) {
         <p className="mt-4 max-w-sm text-sm leading-6 text-white">
           Explore startups or manage your own listing from one VentureBid account.
         </p>
-        <ul className="mt-8 grid gap-4 text-sm text-indigo-100">{['Build a profile people remember','Discover relevant opportunities','Connect with ambitious teams'].map((benefit)=><li key={benefit} className="flex items-center gap-3"><CheckCircle2 size={18} className="text-emerald-300"/>{benefit}</li>)}</ul>
-        <blockquote className="mt-10 max-w-sm border-l-2 border-fuchsia-300 pl-4 text-sm italic leading-6 text-indigo-100">“The best opportunities start with being seen by the right people.”</blockquote>
+        <ul className="mt-8 grid gap-4 text-sm text-indigo-100">
+          {[
+            'Build a profile people remember',
+            'Discover relevant opportunities',
+            'Connect with ambitious teams',
+          ].map((benefit) => (
+            <li key={benefit} className="flex items-center gap-3">
+              <CheckCircle2 size={18} className="text-emerald-300" />
+              {benefit}
+            </li>
+          ))}
+        </ul>
+        <blockquote className="mt-10 max-w-sm border-l-2 border-fuchsia-300 pl-4 text-sm italic leading-6 text-indigo-100">
+          “The best opportunities start with being seen by the right people.”
+        </blockquote>
       </aside>
       <section className="auth-content">{children}</section>
     </main>

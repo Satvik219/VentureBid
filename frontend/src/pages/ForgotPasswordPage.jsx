@@ -54,9 +54,13 @@ export function ForgotPasswordPage() {
         {complete ? (
           <>
             <h1 className="text-3xl font-semibold tracking-tight">Password updated</h1>
-            <p role="status" className="mt-3 text-sm text-muted-foreground">{message}</p>
+            <p role="status" className="mt-3 text-sm text-muted-foreground">
+              {message}
+            </p>
             <Button asChild className="mt-7 w-full">
-              <Link to="/login">Sign in <ArrowRight size={17} aria-hidden="true" /></Link>
+              <Link to="/login">
+                Sign in <ArrowRight size={17} aria-hidden="true" />
+              </Link>
             </Button>
           </>
         ) : (
@@ -82,7 +86,11 @@ export function ForgotPasswordPage() {
               </FormField>
               {codeRequested && (
                 <>
-                  {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+                  {message && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {message}
+                    </p>
+                  )}
                   <FormField id="reset-otp" label="Email code">
                     <input
                       id="reset-otp"
@@ -93,7 +101,9 @@ export function ForgotPasswordPage() {
                       className="field tracking-[0.25em]"
                       required
                       value={otp}
-                      onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                      onChange={(event) =>
+                        setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))
+                      }
                     />
                   </FormField>
                   <FormField id="new-password" label="New password">
@@ -122,7 +132,11 @@ export function ForgotPasswordPage() {
                   </FormField>
                 </>
               )}
-              {failure && <p role="alert" className="field-error">{failure}</p>}
+              {failure && (
+                <p role="alert" className="field-error">
+                  {failure}
+                </p>
+              )}
               <Button type="submit" className="mt-2 w-full" disabled={busy}>
                 {busy ? 'Please wait…' : codeRequested ? 'Update password' : 'Send reset code'}
                 <ArrowRight size={17} aria-hidden="true" />
@@ -143,7 +157,10 @@ export function ForgotPasswordPage() {
                 </button>
               )}
             </form>
-            <Link className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline" to="/login">
+            <Link
+              className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
+              to="/login"
+            >
               <ArrowLeft size={16} aria-hidden="true" /> Back to sign in
             </Link>
           </>
