@@ -76,7 +76,7 @@ export const photoDemoCatalog = [
     name: 'QuietDesk',
     industry: 'SOFTWARE',
     stage: 'MVP',
-    sellingMode: 'OPEN_MARKETPLACE',
+    sellingMode: 'LIVE_NOW',
     terms: 180000,
     tagline: 'Manage bookings and room availability for independent coworking studios.',
     problem:
@@ -91,7 +91,7 @@ export const photoDemoCatalog = [
     name: 'FieldKind',
     industry: 'AGRICULTURE',
     stage: 'PROTOTYPE',
-    sellingMode: 'OPEN_MARKETPLACE',
+    sellingMode: 'LIVE_NOW',
     terms: 225000,
     tagline: 'Give greenhouse teams one place to plan irrigation and review field readings.',
     problem:

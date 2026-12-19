@@ -6,6 +6,8 @@ Run `npm run seed:demos -w backend` against a development or test database. The 
 
 The Cloudinary asset ID includes an artwork content digest. On repeat runs the uploader checks for that exact authenticated asset before creating it. With no Cloudinary credentials, the development API can serve the original generated SVGs and the seed reports local delivery. A configured Cloudinary failure stops the seed so it cannot claim hosted artwork.
 
-Run `npm run seed:demos -w backend -- --photos-only` to add or refresh the four photo listings. DockTrace and VoltCrew start as live practice auctions with two-year windows. QuietDesk and FieldKind accept private practice offers without a closing deadline. The development API serves the WebP covers from the repository. Reruns preserve campaign state, deadlines and participation.
+Run `npm run seed:demos -w backend -- --photos-only` to add or refresh the four photo listings. DockTrace, VoltCrew, QuietDesk and FieldKind are live practice auctions with two-year windows. The development API serves the WebP covers from the repository. Reruns preserve campaign state, deadlines and participation.
+
+For the existing approved production demos, `npm run convert:demo-auctions -w backend` prints a dry-run for QuietDesk and FieldKind. Add `-- --apply` to close the old marketplace entries and create two public practice-auction campaigns. The script refuses to change either listing if it has offers, bids, or proxy bids, and keeps the old campaign records for history.
 
 Run `npm run seed:demo-documents -w backend` after the startup seed and start the worker. It uploads synthetic due diligence briefs to private Cloudinary storage, verifies the private read, deduplicates by content hash and queues indexing with explicit consent for these generated documents. The public-approved visibility applies to authenticated users through the API. The files state that their financial figures are illustrative.

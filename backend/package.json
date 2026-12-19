@@ -9,6 +9,7 @@
     "email:verify": "node src/services/email/verify-smtp.js",
     "seed:demos": "node src/scripts/seed-demos.js",
     "seed:demo-documents": "node src/scripts/seed-demo-documents.js",
+    "convert:demo-auctions": "node src/scripts/convert-demo-auctions.js",
     "test": "vitest run --config vitest.config.js",
     "test:integration": "vitest run --config vitest.integration.config.js",
     "db:generate": "prisma generate",

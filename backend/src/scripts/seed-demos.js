@@ -234,10 +234,23 @@ try {
           });
         }
         const campaignId = uuid(entry.slug + ':campaign');
+        const auctionCampaignId = uuid(entry.slug + ':auction-v1');
         const current = await tx.campaign.findUnique({
           where: { id: campaignId },
-          select: { startupId: true, founderId: true },
+          select: { startupId: true, founderId: true, sellingMode: true, type: true, status: true },
         });
+        const existingAuction = await tx.campaign.findUnique({
+          where: { id: auctionCampaignId },
+          select: { startupId: true, founderId: true, sellingMode: true, type: true },
+        });
+        if (
+          existingAuction &&
+          (existingAuction.startupId !== id ||
+            existingAuction.founderId !== owner.id ||
+            existingAuction.type !== 'ACQUISITION' ||
+            existingAuction.sellingMode !== 'LIVE_NOW')
+        )
+          throw new Error('Demo auction identifier is already in use.');
         if (current && (current.startupId !== id || current.founderId !== owner.id))
           throw new Error('Demo campaign identifier is already in use.');
         if (!current)
@@ -257,6 +270,39 @@ try {
               ...details(entry, now),
             },
           });
+        else if (
+          current.type === 'ACQUISITION' &&
+          current.sellingMode === 'OPEN_MARKETPLACE' &&
+          entry.sellingMode === 'LIVE_NOW' &&
+          !existingAuction
+        ) {
+          const [offers, bids, proxies] = await Promise.all([
+            tx.acquisitionOffer.count({ where: { campaignId } }),
+            tx.acquisitionBid.count({ where: { campaignId } }),
+            tx.proxyBid.count({ where: { campaignId } }),
+          ]);
+          if (offers || bids || proxies)
+            throw new Error('Cannot convert a demo marketplace with existing activity.');
+          const window = campaignWindow(entry, now);
+          await tx.campaign.update({
+            where: { id: campaignId },
+            data: { status: 'CLOSED', version: { increment: 1 } },
+          });
+          await tx.campaign.create({
+            data: {
+              id: auctionCampaignId,
+              startupId: id,
+              founderId: owner.id,
+              type: 'ACQUISITION',
+              title: 'Demo Â· ' + entry.name,
+              description: `${entry.tagline} Open for practice bids using simulated terms.`,
+              ...window,
+              status: 'ACTIVE',
+              visibility: 'PUBLIC',
+              ...details(entry, now),
+            },
+          });
+        }
       }
       if (photosOnly) return { count: 0 };
       return tx.startup.deleteMany({
