@@ -48,7 +48,7 @@ export function StartupChat({ startupId, onSource }) {
 
   return (
     <section
-      className="startup-chat-card card min-w-0 space-y-4 pt-16"
+      className="startup-chat-card card min-w-0 space-y-4"
       aria-label="Ask This Startup"
     >
       <StartupChatMascot />
