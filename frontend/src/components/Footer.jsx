@@ -43,6 +43,10 @@ export function Footer() {
           <Link to="/login" className="text-indigo-200 hover:text-white">
             Sign in
           </Link>
+          <div className="mt-1 grid gap-1 border-t border-white/10 pt-3">
+            <strong>Founder and Creator</strong>
+            <span className="text-indigo-200">Satvik Kumar Nayak</span>
+          </div>
         </nav>
         <div className="flex flex-col items-start gap-y-2">
           <strong className="text-sm">Contact</strong>
