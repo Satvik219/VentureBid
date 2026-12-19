@@ -70,6 +70,10 @@ Executed against Compose with four looping read VUs for 15 seconds and a burst o
 
 ## Deployment and remaining coverage
 
+The [GitHub Actions run for the Phase 8 implementation](https://github.com/Satvik219/VentureBid/actions/runs/50418810923) passed Linux install, lint, formatting, Prisma validation and migrations, unit assertions, API and worker smoke checks, the frontend build and the production dependency audit. The full local Chromium suite also passed its final single-worker run with a 60-second test limit after a prior run timed out while closing the negotiation browser context.
+
+After Docker Desktop stopped, the development frontend still returned HTTP 200 and the direct and proxied API readiness checks both returned `ready` using the configured remote services.
+
 | Check                                 | Observed                                                                                                                                                                                                                                                                                                                        | Result                 |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | Compose build, health and persistence | All images built on Linux after repairing the lockfile. Readiness returned `ready`, the SPA deep link returned HTTP 200, PostgreSQL reported pgvector 1.0.0 and 16 migrations, and Redis reported `noeviction`. A full stop and start preserved four benchmark bids and a Redis test key. The maintenance worker started again. | PASS                   |
