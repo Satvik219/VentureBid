@@ -2,77 +2,48 @@
 
 _Where innovation meets opportunity._
 
-VentureBid is a marketplace for people building startups and software projects. It gives founders a place to present what they’re building, find investors or co-founders, and compare the offers they receive. Developers who want to hand off a project can list it for acquisition.
+**Live demo:** [venturebid.vercel.app](https://venturebid.vercel.app/)
 
-- **Funding** — Investors propose a funding amount and the equity they’d want in return. Founders can compare those terms side by side.
-- **Partnerships** — Founders can look for co-founders or business partners, and interested people can propose how they’d contribute.
-- **Acquisitions** — Owners can start an auction immediately, schedule it, or compare private offers for a transferable software asset. Buyers can use manual or automatic bidding in auctions and negotiate in Open Marketplace.
-- **Live Auctions** — Discover active, upcoming and closed auctions, save opportunities and bid from dedicated rooms. [Live Auctions](docs/LIVE_AUCTION_PLATFORM.md) · [Marketplace integration](docs/INTEGRATION.md)
+VentureBid is an AI-powered marketplace for startup funding, partnerships, and acquisitions. Students, developers, and entrepreneurs can showcase innovative ideas and products, explore funding opportunities through competitive proposals, find co-founders or co-owners, and list projects for acquisition.
 
-Authorized investors can ask questions about documents a founder shares in the data room. Funding, partnership and acquisition decisions recorded in VentureBid are non-binding.
+Founders can share a pitch deck, business model, financial projections, market research, and technical documentation with a listing. Interested investors, potential partners, and buyers can review available information, submit proposals or bids, and ask questions about shared documents using VentureBid’s retrieval-augmented generation (RAG) assistant. The assistant answers from the available documents and provides citations to its supporting evidence.
 
-You can create an account, publish a startup listing, and search public listings by industry or stage. Founders can create funding, partnership, and software acquisition campaigns. Buyers can place manual or private proxy bids in acquisition auctions. No funds or assets transfer through VentureBid.
+## Example use cases
 
-## Run locally
+### Funding a healthcare startup and finding a partner
 
-Use Node.js 24 or newer. From the repository root, run `npm install` once, then `npm run dev:local` to start the API and frontend. Open the frontend at `http://localhost:5173` so its origin matches the local Google Identity Services configuration. Use `npm run build` to create a production frontend build and `npm run lint` for lint checks. See [DESIGN_NOTES.md](DESIGN_NOTES.md) for the frontend structure and the central design tokens.
+Imagine a student has built a healthcare startup but needs ₹10 lakh to expand and could use marketing expertise. They list the startup on VentureBid with a pitch deck, business model, financial projections, and technical documentation. Interested investors submit proposals, such as ₹10 lakh for 15% equity, ₹12 lakh for 10% equity, or ₹10 lakh for 8% equity along with business mentorship. The founder can compare the proposals and choose the one that best fits their needs.
 
-With remote PostgreSQL and Redis configured in `backend/.env`, run `npm run db:deploy` and `npm run db:generate` from the repository root. From `backend`, run `node --env-file=.env --watch src/server.js` and `node --env-file=.env src/worker.js` in separate terminals. From the repository root, run `npm run dev -w frontend`.
+If the founder is also looking for a co-owner, potential partners can submit proposals describing their expertise, relevant experience, capital contribution, and requested ownership percentage. Investors can ask the RAG assistant questions about the startup’s business model, revenue, competitors, technology, growth potential, and risks. Answers include citations to the uploaded documents, helping investors review the available material and compare proposals without requiring the founder to answer every question individually.
 
-See [Campaign Engine](docs/CAMPAIGN_ENGINE.md) for funding and partnerships. For acquisitions, see [selling modes](docs/FLEXIBLE_SELLING_MODES.md), [private negotiations](docs/OPEN_MARKETPLACE_NEGOTIATION.md), [scheduled auctions](docs/SCHEDULED_AUCTIONS.md), and the [API reference](docs/API.md). Run the worker alongside the API for scheduled activation, offer expiry and notifications.
+### Auctioning a SaaS project for acquisition
 
-Password recovery sends a one-time email code and stores its HMAC in Redis. Configure all `SMTP_*` values in `backend/.env` to enable delivery. Run `npm run email:verify -w backend` to check the SMTP connection and authentication without sending a message. See the [API reference](docs/API.md) for the OTP and reset flow.
+Imagine a developer has built an innovative SaaS application but cannot continue working on it because of college, a job, funding constraints, or personal commitments. Instead of abandoning the project, they list it for acquisition with technical documentation, a working demo, business model, market research, and a minimum acceptable sale price.
 
-Phase 5 adds startup media, private PDF data rooms and Ask This Startup. With configured Postgres and Redis, deploy migrations with `npm run db:deploy`, generate Prisma with `npm run db:generate`, and run the worker alongside the web and API with `npm run worker -w backend`. Use `npm run seed:demos -w backend` and `npm run seed:demo-documents -w backend` for development demonstrations. [Media uploads](docs/CLOUDINARY_UPLOADS.md) · [Demo data](docs/DEMO_DATA.md) · [Data-room security](docs/DATA_ROOM_SECURITY.md) · [RAG pipeline](docs/RAG_PIPELINE.md)
+For example, the developer sets a starting bid of ₹20,000 and a minimum sale price of ₹40,000. Interested entrepreneurs, investors, or companies submit bids of ₹45,000, ₹60,000, and ₹85,000. Competitive bidding gives the developer a clearer view of buyer interest and potential value. Before bidding, buyers can ask the RAG assistant about the project’s architecture, features, scalability, deployment costs, business potential, limitations, and the ownership rights described in the listing. Any acquisition still requires independent due diligence and a separate formal agreement.
+
+VentureBid brings together startup discovery, funding and partnership proposals, real-time acquisition auctions, and AI-assisted due diligence. It helps projects find opportunities for funding, collaboration, growth, and commercialization beyond their original repositories.
 
 ## Screenshots
 
-![VentureBid live auction directory](docs/images/venturebid-live-auctions.png)
+### Discover startups
 
-![VentureBid sign-in screen](docs/images/venturebid-sign-in.png)
+![VentureBid home page](docs/images/venturebid-home.png)
 
-## Architecture
+![Featured startup listings](docs/images/venturebid-featured-startups.png)
 
-```mermaid
-flowchart LR
-  Web["React and Vite"] -->|REST| API["Express API"]
-  Web <-->|Socket.IO| API
-  API --> DB["PostgreSQL with pgvector"]
-  API --> Redis["Redis and BullMQ"]
-  Redis --> Worker["Node maintenance worker"]
-  Worker --> DB
-  Worker -->|Committed events| Redis
-  API --> Cloudinary["Cloudinary"]
-  Worker --> Cloudinary
-  API --> Gemini["Gemini"]
-  Worker --> Gemini
-  API --> SMTP["SMTP through Nodemailer"]
-```
+### Review an auction and submit a partnership proposal
 
-```mermaid
-erDiagram
-  USER ||--o{ AUTH_SESSION : opens
-  AUTH_SESSION ||--o{ REFRESH_TOKEN : rotates
-  USER ||--o{ STARTUP : owns
-  STARTUP ||--o{ CAMPAIGN : lists
-  STARTUP ||--o{ STARTUP_IMAGE : displays
-  STARTUP ||--o{ STARTUP_DOCUMENT : stores
-  STARTUP ||--o{ DATA_ROOM_ACCESS : scopes
-  USER ||--o{ DATA_ROOM_ACCESS : requests
-  STARTUP_DOCUMENT ||--o{ DOCUMENT_CHUNK : indexes
-  CAMPAIGN ||--o{ FUNDING_PROPOSAL : receives
-  CAMPAIGN ||--o{ PARTNERSHIP_PROPOSAL : receives
-  CAMPAIGN ||--o{ ACQUISITION_BID : receives
-  CAMPAIGN ||--o{ PROXY_BID : configures
-  CAMPAIGN ||--o{ ACQUISITION_OFFER : receives
-  ACQUISITION_OFFER ||--o{ ACQUISITION_OFFER_REVISION : records
-  USER ||--o{ NOTIFICATION : receives
-```
+![Acquisition auction with manual and automatic bidding](docs/images/venturebid-acquisition-auction.png)
 
-Campaign mutations write an outbox event in the same transaction. The worker handles deadlines, document ingestion and notification delivery. The API uses the database to authorize actions and treats Socket.IO updates as notifications about committed state. [Architecture notes](docs/ARCHITECTURE.md) · [Database design](docs/database-architecture.md)
+![Partnership proposal form and startup data room](docs/images/venturebid-partnership-proposal.png)
 
-## Deployment and verification
+### Ask questions using the document assistant
 
-The [deployment guide](docs/DEPLOYMENT.md) covers the full Docker stack and the Vercel, Render, Supabase and Redis setup. The [test report](TEST_REPORT.md) records scenarios and measured results. The [security audit](docs/SECURITY_AUDIT.md) records fixes and remaining production checks.
+![Startup question and answer panel](docs/images/venturebid-startup-qa.png)
 
-For a code walkthrough, start with the [codebase learning guide](LEARN_CODEBASE.md) and the [interview guide](docs/INTERVIEW_GUIDE.md).
+![RAG answer with a supporting document citation](docs/images/venturebid-rag-answer.png)
+
+## Demo notice
+
+Examples above are illustrative. Initially, funding bids are non-binding and financial settlements are simulated. Demo proposals and bids are practice interactions; no money or assets change hands through the demo.
