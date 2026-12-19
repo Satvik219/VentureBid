@@ -92,19 +92,24 @@ export function PdfPreview({ name, pdf, url, page: initialPage, onClose }) {
         </div>
       </div>
       {document && (
-        <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
+        <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <Button
             variant="outline"
+            className="min-h-9 justify-self-start whitespace-nowrap px-2 text-xs"
             disabled={currentPage <= 1}
             onClick={() => goToPage(currentPage - 1)}
           >
             Previous page
           </Button>
-          <span className="px-1 text-xs text-muted-foreground" aria-live="polite">
+          <span
+            className="whitespace-nowrap px-1 text-xs text-muted-foreground"
+            aria-live="polite"
+          >
             Page {currentPage} of {document.numPages}
           </span>
           <Button
             variant="outline"
+            className="min-h-9 justify-self-end whitespace-nowrap px-2 text-xs"
             disabled={currentPage >= document.numPages}
             onClick={() => goToPage(currentPage + 1)}
           >
