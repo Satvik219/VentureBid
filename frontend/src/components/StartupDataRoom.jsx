@@ -149,7 +149,9 @@ function AuthorizedRoom({ startupId, inSidebar }) {
 
   return (
     <div
-      className={`grid min-w-0 items-start gap-5 ${inSidebar ? '' : 'mt-5 lg:grid-cols-2'}`}
+      className={`grid min-w-0 items-start gap-x-5 gap-y-[23px] ${
+        inSidebar ? '' : 'mt-5 lg:grid-cols-2'
+      }`}
       id="data-room"
     >
       <section className="card min-w-0 space-y-4">
