@@ -17,8 +17,11 @@
   position: absolute;
   top: 2px;
   left: 48px;
+  right: auto;
   z-index: 1;
-  max-width: min(9rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(9rem, calc(100vw - 5rem));
   padding: 0.4rem 0.65rem;
   border: 1px solid var(--border);
   border-radius: 0.75rem;
@@ -35,7 +38,12 @@
     opacity 180ms ease,
     transform 180ms ease;
   visibility: hidden;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.startup-chat-mascot__bubble.is-left {
+  right: 48px;
+  left: auto;
 }
 
 .startup-chat-mascot__bubble.is-visible {
@@ -51,6 +59,10 @@
 @media (prefers-reduced-motion: no-preference) {
   .startup-chat-mascot {
     animation: startup-chat-mascot-top-patrol 13s ease-in-out infinite;
+  }
+
+  .startup-chat-mascot.is-speaking {
+    animation-play-state: paused;
   }
 
   .startup-chat-mascot__body {

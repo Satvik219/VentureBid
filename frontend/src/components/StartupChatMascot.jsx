@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import './startup-chat-mascot.css';
 
 const prompts = ['Have a question!?', 'Want to know more?', 'Curious about this startup?'];
@@ -7,13 +7,21 @@ export function StartupChatMascot() {
   const id = useId();
   const [waving, setWaving] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [bubbleSide, setBubbleSide] = useState('right');
   const [prompt, setPrompt] = useState(prompts[0]);
+  const mascotRef = useRef(null);
   const fill = (name) => `url(#${id}-${name})`;
 
   useEffect(() => {
     let nextWave;
     let finishWave;
     const invite = () => {
+      const mascot = mascotRef.current;
+      const card = mascot?.parentElement;
+      if (mascot && card) {
+        const onRightHalf = mascot.offsetLeft + mascot.offsetWidth / 2 > card.clientWidth / 2;
+        setBubbleSide(onRightHalf ? 'left' : 'right');
+      }
       setPrompt(prompts[Math.floor(Math.random() * prompts.length)]);
       setWaving(true);
       setSpeaking(true);
@@ -31,8 +39,14 @@ export function StartupChatMascot() {
   }, []);
 
   return (
-    <span className="startup-chat-mascot" aria-hidden="true">
-      <span className={`startup-chat-mascot__bubble${speaking ? ' is-visible' : ''}`}>
+    <span
+      ref={mascotRef}
+      className={`startup-chat-mascot${speaking ? ' is-speaking' : ''}`}
+      aria-hidden="true"
+    >
+      <span
+        className={`startup-chat-mascot__bubble is-${bubbleSide}${speaking ? ' is-visible' : ''}`}
+      >
         {prompt}
       </span>
       <svg viewBox="0 0 84 92" width="48" height="48" focusable="false">
