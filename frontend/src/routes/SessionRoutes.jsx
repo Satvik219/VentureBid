@@ -29,13 +29,11 @@ function GuestRoute({ signUp = false }) {
   const { status } = useAuth();
   const { state } = useLocation();
   const from = state?.from;
-  if (status === 'authenticated')
-    return (
-      <Navigate
-        to={typeof from === 'string' && /^\/(?!\/)/.test(from) ? from : '/profile'}
-        replace
-      />
-    );
+  if (status === 'authenticated') {
+    const requestedPage = typeof from === 'string' && /^\/(?!\/)/.test(from) ? from : '/';
+    const destination = /^\/dashboard\/?(?:[?#]|$)/.test(requestedPage) ? '/' : requestedPage;
+    return <Navigate to={destination} replace />;
+  }
   return <AuthPage key={signUp ? 'register' : 'login'} signUp={signUp} />;
 }
 

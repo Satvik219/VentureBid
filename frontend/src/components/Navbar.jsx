@@ -1,12 +1,14 @@
 // Mobile menu disclosure hai, modal nahi. Route badalne ya Escape press karne
 // par menu close hota hai, aur keyboard focus trigger par laut sakta hai.
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Bookmark, LogIn, Menu, Plus, Search, UserRound, X } from 'lucide-react';
+import { Bell, Bookmark, Menu, Plus, Search, UserRound, X } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import { toast } from 'sonner';
 import { BackNavigation } from '@/components/BackNavigation';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { Brand } from '@/layouts/Brand';
+import { errorMessage } from '@/services/api';
 
 const links = [
   ['Explore Startups', '/explore'],
@@ -16,6 +18,7 @@ const links = [
   ['Live Auctions', '/auctions'],
   ['How It Works', '/how-it-works'],
 ];
+const authButtonClass = 'min-h-9 rounded-lg px-2.5 text-xs whitespace-nowrap';
 
 function IconLink({ to, label, className = '', children }) {
   return (
@@ -34,12 +37,24 @@ function IconLink({ to, label, className = '', children }) {
 }
 
 export function Navbar() {
-  const { user } = useAuth();
+  const { user, signOut, status } = useAuth();
   const location = useLocation();
   const [openFor, setOpenFor] = useState(null);
+  const [signingOut, setSigningOut] = useState(false);
   const trigger = useRef(null);
   const open = openFor === location.key;
   const currentPage = (to) => location.pathname === to;
+
+  async function logout() {
+    setSigningOut(true);
+    try {
+      await signOut();
+    } catch (error) {
+      toast.error(errorMessage(error, 'Sign-out could not be completed.'));
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -58,7 +73,11 @@ export function Navbar() {
       <div className="flex min-h-[68px]">
         <BackNavigation />
         <div className="site-container flex min-w-0 flex-1 items-center justify-between gap-2 max-[374px]:px-2 sm:gap-4">
-          <Link to="/" aria-label="VentureBid home">
+          <Link
+            to="/"
+            aria-label="VentureBid home"
+            className="shrink-0 max-[399px]:[&>span>span]:sr-only"
+          >
             <Brand />
           </Link>
           <nav aria-label="Main navigation" className="hidden items-center gap-3 xl:flex 2xl:gap-5">
@@ -102,22 +121,41 @@ export function Navbar() {
               </Link>
             </Button>
             {user ? (
-              <Button asChild variant="outline" className="size-11 !p-0">
-                <Link to="/dashboard" aria-label="Your dashboard">
-                  {user.avatarUrl ? (
-                    <img src={user.avatarUrl} alt="" className="size-7 rounded-full object-cover" />
-                  ) : (
-                    <UserRound size={17} aria-hidden="true" />
-                  )}
-                </Link>
-              </Button>
+              <>
+                <Button asChild variant="outline" className="size-11 shrink-0 !p-0">
+                  <Link to="/dashboard" aria-label="Your dashboard">
+                    {user.avatarUrl ? (
+                      <img
+                        src={user.avatarUrl}
+                        alt=""
+                        className="size-7 rounded-full object-cover"
+                      />
+                    ) : (
+                      <UserRound size={17} aria-hidden="true" />
+                    )}
+                  </Link>
+                </Button>
+                <Button
+                  variant="solid"
+                  className={authButtonClass}
+                  onClick={logout}
+                  disabled={signingOut}
+                  aria-busy={signingOut}
+                >
+                  Sign out
+                </Button>
+              </>
             ) : (
-              <Button asChild variant="outline" className="max-[374px]:size-11 max-[374px]:!p-0">
-                <Link to="/login">
-                  <LogIn size={17} className="hidden max-[374px]:block" aria-hidden="true" />
-                  <span className="max-[374px]:sr-only">Sign in</span>
-                </Link>
-              </Button>
+              status !== 'loading' && (
+                <>
+                  <Button asChild variant="solid" className={authButtonClass}>
+                    <Link to="/login">Log in</Link>
+                  </Button>
+                  <Button asChild variant="solid" className={authButtonClass}>
+                    <Link to="/register">Sign up</Link>
+                  </Button>
+                </>
+              )
             )}
             <button
               ref={trigger}
@@ -126,7 +164,7 @@ export function Navbar() {
               aria-controls="mobile-nav"
               aria-label={open ? 'Close navigation' : 'Open navigation'}
               onClick={() => setOpenFor(open ? null : location.key)}
-              className="grid size-11 place-items-center rounded-md border border-border bg-white xl:hidden"
+              className="grid size-11 shrink-0 place-items-center rounded-md border border-border bg-white xl:hidden"
             >
               {open ? <X size={20} /> : <Menu size={20} />}
             </button>
