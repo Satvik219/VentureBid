@@ -47,7 +47,10 @@ export function StartupChat({ startupId, onSource }) {
   }
 
   return (
-    <section className="startup-chat-card card min-w-0 space-y-4" aria-label="Ask This Startup">
+    <section
+      className="startup-chat-card card min-w-0 space-y-4 pt-16"
+      aria-label="Ask This Startup"
+    >
       <StartupChatMascot />
       <h2 className="flex items-center gap-2 text-lg font-semibold">
         <MessageSquareText size={18} className="text-primary" aria-hidden="true" />

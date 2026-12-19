@@ -6,49 +6,53 @@
 .startup-chat-mascot {
   position: absolute;
   z-index: 20;
-  top: -16px;
-  right: 8px;
+  top: 8px;
+  left: 0;
   width: 48px;
   height: 48px;
   pointer-events: none;
+}
+
+.startup-chat-mascot__bubble {
+  position: absolute;
+  top: 2px;
+  left: 48px;
+  z-index: 1;
+  max-width: min(9rem, calc(100vw - 2rem));
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  color: var(--deep);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  opacity: 0;
+  transform: translateY(4px) scale(0.96);
+  transform-origin: left center;
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.startup-chat-mascot__bubble.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  visibility: visible;
 }
 
 .startup-chat-mascot svg {
   display: block;
 }
 
-@supports (offset-path: inset(-20px round 24px)) {
-  @media (prefers-reduced-motion: no-preference) {
-    .startup-chat-mascot {
-      top: 0;
-      right: auto;
-      left: 0;
-      offset-path: inset(-20px round 24px);
-      offset-rotate: 0deg;
-      animation: startup-chat-mascot-patrol 12s linear infinite;
-      animation-delay: -2s;
-    }
-
-    /* Keep the overhang within the page gutters on narrower viewports. */
-    @media (width < 1280px) {
-      .startup-chat-mascot {
-        offset-path: inset(-20px -8px round 24px);
-      }
-    }
-
-    @media (width < 640px) {
-      .startup-chat-mascot {
-        offset-path: inset(-20px 4px round 20px);
-      }
-    }
-
-    .startup-chat-card:is(:hover, :focus-within) .startup-chat-mascot {
-      animation-play-state: paused;
-    }
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
+  .startup-chat-mascot {
+    animation: startup-chat-mascot-top-patrol 13s ease-in-out infinite;
+  }
+
   .startup-chat-mascot__body {
     animation: startup-chat-mascot-bob 2.8s ease-in-out infinite;
   }
@@ -63,19 +67,22 @@
     animation: startup-chat-mascot-pulse 2.2s ease-in-out infinite;
   }
 
-  .startup-chat-card:is(:hover, :focus-within) .startup-chat-mascot__arm {
+  .startup-chat-mascot__arm.is-waving {
     transform-box: view-box;
     transform-origin: 27px 61px;
-    animation: startup-chat-mascot-wave 900ms ease-in-out infinite;
+    animation: startup-chat-mascot-wave 700ms ease-in-out 3;
   }
 }
 
-@keyframes startup-chat-mascot-patrol {
-  from {
-    offset-distance: 0%;
+@keyframes startup-chat-mascot-top-patrol {
+  0%,
+  8%,
+  100% {
+    left: 0;
   }
-  to {
-    offset-distance: 100%;
+  50%,
+  58% {
+    left: calc(100% - 200px);
   }
 }
 
@@ -114,9 +121,9 @@
 @keyframes startup-chat-mascot-wave {
   0%,
   100% {
-    transform: rotate(12deg);
+    transform: rotate(8deg);
   }
   50% {
-    transform: rotate(38deg);
+    transform: rotate(42deg);
   }
 }

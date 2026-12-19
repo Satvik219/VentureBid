@@ -1,12 +1,40 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import './startup-chat-mascot.css';
+
+const prompts = ['Have a question!?', 'Want to know more?', 'Curious about this startup?'];
 
 export function StartupChatMascot() {
   const id = useId();
+  const [waving, setWaving] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [prompt, setPrompt] = useState(prompts[0]);
   const fill = (name) => `url(#${id}-${name})`;
+
+  useEffect(() => {
+    let nextWave;
+    let finishWave;
+    const invite = () => {
+      setPrompt(prompts[Math.floor(Math.random() * prompts.length)]);
+      setWaving(true);
+      setSpeaking(true);
+      finishWave = window.setTimeout(() => {
+        setWaving(false);
+        setSpeaking(false);
+        nextWave = window.setTimeout(invite, 5000 + Math.random() * 7000);
+      }, 2600);
+    };
+    nextWave = window.setTimeout(invite, 1800 + Math.random() * 3000);
+    return () => {
+      window.clearTimeout(nextWave);
+      window.clearTimeout(finishWave);
+    };
+  }, []);
 
   return (
     <span className="startup-chat-mascot" aria-hidden="true">
+      <span className={`startup-chat-mascot__bubble${speaking ? ' is-visible' : ''}`}>
+        {prompt}
+      </span>
       <svg viewBox="0 0 84 92" width="48" height="48" focusable="false">
         <defs>
           <linearGradient id={`${id}-shell`} x2="0" y2="1">
@@ -36,7 +64,10 @@ export function StartupChatMascot() {
         <ellipse cx="43" cy="87" rx="21" ry="4" fill={fill('shadow')} />
         <g className="startup-chat-mascot__body">
           <g fill={fill('shell')} stroke="#78869f" strokeWidth="1.2" strokeLinejoin="round">
-            <path className="startup-chat-mascot__arm" d="M28 59c-5-4-13-8-16-5-3 4 4 11 15 12z" />
+            <path
+              className={`startup-chat-mascot__arm${waving ? ' is-waving' : ''}`}
+              d="M28 59c-5-4-13-8-16-5-3 4 4 11 15 12z"
+            />
             <path d="M29 57c5-5 23-5 28 0 4 5 3 13-1 19-4 6-9 8-14 8s-11-3-14-9c-3-5-3-13 1-18Z" />
             <path d="M55 59c5-3 11 4 13 10 3 8-2 11-7 5-4-5-7-11-6-15Z" />
           </g>
