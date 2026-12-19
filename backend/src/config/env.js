@@ -39,6 +39,9 @@ const schema = z
     JWT_REFRESH_SECRET: z.string().min(32),
     COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
     GOOGLE_CLIENT_ID: optionalText,
+    EMAIL_TRANSPORT: z.enum(['smtp', 'brevo']).default('smtp'),
+    BREVO_API_KEY: optionalText,
+    BREVO_SENDER_EMAIL: z.preprocess((value) => value || undefined, z.email().optional()),
     SMTP_HOST: optionalText,
     SMTP_PORT: z.preprocess(
       (value) => (value === '' || value == null ? undefined : value),
@@ -112,10 +115,17 @@ const schema = z
       env.SMTP_FROM,
     ];
     if (
+      env.EMAIL_TRANSPORT === 'smtp' &&
       smtpFields.some((value) => value !== undefined) &&
       smtpFields.some((value) => value === undefined)
     ) {
       invalid('SMTP_HOST', 'Set all SMTP settings together to enable password reset email');
+    }
+    if (env.EMAIL_TRANSPORT === 'brevo') {
+      if (!env.BREVO_API_KEY)
+        invalid('BREVO_API_KEY', 'Set the Brevo API key for password reset email');
+      if (!env.BREVO_SENDER_EMAIL)
+        invalid('BREVO_SENDER_EMAIL', 'Set a verified Brevo sender address');
     }
     for (const origin of env.CLIENT_ORIGINS) {
       const url = URL.parse(origin);

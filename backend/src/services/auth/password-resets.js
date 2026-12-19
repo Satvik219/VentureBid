@@ -78,10 +78,16 @@ export function createPasswordResetService(database, redis, emailService, secret
 
     try {
       await emailService.sendPasswordResetOtp(email, otp);
-    } catch {
+    } catch (error) {
       await redis.del(otpKey(email)).catch(() => {});
       // Email, OTP, provider response aur SMTP credentials log nahi karte.
-      console.error('Password reset email delivery failed.');
+      console.error('Password reset email delivery failed.', {
+        transport: emailService.provider,
+        code: /^[A-Z][A-Z0-9_]{1,31}$/.test(error.code ?? '')
+          ? error.code
+          : 'EMAIL_DELIVERY_FAILED',
+        ...(Number.isInteger(error.status) && { providerStatus: error.status }),
+      });
     }
   }
 
