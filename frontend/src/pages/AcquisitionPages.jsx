@@ -526,7 +526,7 @@ export function AcquisitionAuctionPanel({
               <span className="text-xs text-muted-foreground">Refreshing…</span>
             )}
           </div>
-          {bidsResource.error ? (
+          {bidsResource.error && !(practice && !details.hasHighestBid) ? (
             <ErrorState
               message="Bid history is temporarily unavailable."
               retry={bidsResource.retry}
