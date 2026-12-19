@@ -64,10 +64,17 @@ export function marketplaceRoutes({
   protect,
   presence,
   includeDemos,
+  approvedDemoIds,
   comparisonLimit,
 }) {
   const router = Router();
-  const auctions = createAuctionDiscovery(database, storage, presence, includeDemos);
+  const auctions = createAuctionDiscovery(
+    database,
+    storage,
+    presence,
+    includeDemos,
+    approvedDemoIds,
+  );
   const dashboard = createDashboard(database, marketplace);
   const visible = {
     status: 'PUBLISHED',

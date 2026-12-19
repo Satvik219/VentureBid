@@ -3,13 +3,24 @@
 import { Prisma } from '@prisma/client';
 import { AppError } from '../../utils/app-error.js';
 import { cardSelect, detailSelect, startupView } from './startup-views.js';
+import { demoVisibility } from './public-demo.js';
 
-export function createStartupDiscovery(database, storage, includeDemos, gemini) {
+export function createStartupDiscovery(
+  database,
+  storage,
+  includeDemos,
+  gemini,
+  approvedDemoIds = [],
+) {
   const visible = {
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
-    ...(!includeDemos && { isDemo: false }),
+    ...demoVisibility(includeDemos, approvedDemoIds),
   };
+  const view = (row) => ({
+    ...startupView(row, storage),
+    isDemoPreview: !includeDemos && row.isDemo,
+  });
 
   return {
     async list({
@@ -78,7 +89,13 @@ export function createStartupDiscovery(database, storage, includeDemos, gemini) 
       );
       const filters = [
         Prisma.sql`status = 'PUBLISHED' AND visibility = 'PUBLIC'`,
-        ...(!includeDemos ? [Prisma.sql`NOT is_demo`] : []),
+        ...(!includeDemos
+          ? [
+              approvedDemoIds.length
+                ? Prisma.sql`(NOT is_demo OR startups.id IN (${Prisma.join(approvedDemoIds.map((id) => Prisma.sql`${id}::uuid`))}))`
+                : Prisma.sql`NOT is_demo`,
+            ]
+          : []),
         ...(industry ? [Prisma.sql`industry = ${industry}`] : []),
         ...(stage ? [Prisma.sql`stage = ${stage}::"StartupStage"`] : []),
         ...(filterCampaign ? [Prisma.sql`EXISTS (SELECT 1 ${campaignScope})`] : []),
@@ -131,7 +148,7 @@ export function createStartupDiscovery(database, storage, includeDemos, gemini) 
             where: { ...visible, id: { in: ids.map(({ id }) => id) } },
             select: cardSelect,
           });
-          const byId = new Map(rows.map((row) => [row.id, startupView(row, storage)]));
+          const byId = new Map(rows.map((row) => [row.id, view(row)]));
           if (filterCampaign && ids.length) {
             const matching = await tx.campaign.findMany({
               where: { id: { in: ids.map(({ campaign_id }) => campaign_id).filter(Boolean) } },
@@ -141,8 +158,7 @@ export function createStartupDiscovery(database, storage, includeDemos, gemini) 
             for (const entry of ids) {
               const row = rows.find(({ id }) => id === entry.id);
               const selected = byCampaign.get(entry.campaign_id);
-              if (row && selected)
-                byId.set(entry.id, startupView({ ...row, campaigns: [selected] }, storage));
+              if (row && selected) byId.set(entry.id, view({ ...row, campaigns: [selected] }));
             }
           }
           return {
@@ -161,7 +177,7 @@ export function createStartupDiscovery(database, storage, includeDemos, gemini) 
         select: detailSelect,
       });
       if (!row) throw new AppError(404, 'STARTUP_NOT_FOUND', 'Startup not found.');
-      return startupView(row, storage);
+      return view(row);
     },
   };
 }

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { WatchButton } from '@/components/Watchlist';
+import { startupImageUrl } from '@/services/api';
 import { startupIndustries, startupStages } from '../../../shared/startup-options.js';
 
 const requirements = {
@@ -45,7 +46,12 @@ export function StartupLogo({ startup, className = '' }) {
       className={`grid shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted text-primary ${className}`}
     >
       {logo ? (
-        <img src={logo} alt="" loading="lazy" className="size-full object-contain" />
+        <img
+          src={startupImageUrl(logo)}
+          alt=""
+          loading="lazy"
+          className="size-full object-contain"
+        />
       ) : (
         <span className="font-bold" aria-hidden="true">
           {startup.name?.trim().charAt(0).toUpperCase() || 'V'}
@@ -56,6 +62,7 @@ export function StartupLogo({ startup, className = '' }) {
 }
 
 export function StartupCard({ startup, campaign }) {
+  const demoPreview = startup.isDemoPreview || campaign?.isDemoPreview;
   const cover = startup.images?.find((image) => image.kind === 'COVER')?.url;
   const productPreview = startup.images?.find((image) => image.kind === 'SCREENSHOT')?.url;
   const opportunity = campaign ?? startup.campaign;
@@ -100,7 +107,12 @@ export function StartupCard({ startup, campaign }) {
   return (
     <article className="startup-card flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-white">
       {cover && (
-        <img src={cover} alt="" loading="lazy" className="h-32 w-full rounded-t-lg object-cover" />
+        <img
+          src={startupImageUrl(cover)}
+          alt=""
+          loading="lazy"
+          className="h-32 w-full rounded-t-lg object-cover"
+        />
       )}
       <div className="flex flex-1 flex-col p-5">
         <div className="flex min-w-0 items-center gap-3">
@@ -118,7 +130,7 @@ export function StartupCard({ startup, campaign }) {
         <p className="mt-3 line-clamp-2 text-sm leading-6 text-charcoal">{startup.tagline}</p>
         {productPreview && (
           <img
-            src={productPreview}
+            src={startupImageUrl(productPreview)}
             alt={startup.name + ' product preview'}
             loading="lazy"
             className="mt-3 h-24 w-full rounded-lg border border-border object-cover object-top"
@@ -131,7 +143,11 @@ export function StartupCard({ startup, campaign }) {
             <Layers3 size={13} aria-hidden="true" />
             {startupStages[startup.stage]}
           </span>
-          {startup.isDemo && <span>Demo listing</span>}
+          {startup.isDemo && (
+            <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-900">
+              DEMO
+            </span>
+          )}
           {opportunity && (
             <span className="rounded-full bg-violet-100 px-2.5 py-1 font-semibold text-violet-900">
               {requirements[opportunity.type]}
@@ -193,25 +209,27 @@ export function StartupCard({ startup, campaign }) {
             <Link
               to={
                 campaign || opportunity?.type === 'ACQUISITION'
-                  ? `/${auction ? 'auctions' : 'campaigns'}/${opportunity.id}${marketplace && !closed && !offersClosed ? '#acquisition-offers' : ''}`
+                  ? `/${auction ? 'auctions' : 'campaigns'}/${opportunity.id}${marketplace && !closed && !offersClosed && !demoPreview ? '#acquisition-offers' : ''}`
                   : `/startups/${startup.id}`
               }
             >
               {campaign || opportunity?.type === 'ACQUISITION'
-                ? marketplace
-                  ? closed || offersClosed
-                    ? 'View listing'
-                    : 'Submit acquisition offer'
-                  : auction
-                    ? campaignStatus === 'ACTIVE'
-                      ? 'Enter live auction'
-                      : 'View auction'
-                    : 'View campaign'
+                ? demoPreview
+                  ? 'View demo campaign'
+                  : marketplace
+                    ? closed || offersClosed
+                      ? 'View listing'
+                      : 'Submit acquisition offer'
+                    : auction
+                      ? campaignStatus === 'ACTIVE'
+                        ? 'Enter live auction'
+                        : 'View auction'
+                      : 'View campaign'
                 : 'View Startup'}{' '}
               <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
           </Button>
-          <WatchButton startupId={startup.id} campaignId={campaign?.id} compact />
+          {!demoPreview && <WatchButton startupId={startup.id} campaignId={campaign?.id} compact />}
         </div>
       </div>
     </article>

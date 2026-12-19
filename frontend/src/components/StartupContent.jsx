@@ -2,6 +2,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { StartupLogo } from '@/components/StartupCard';
 import { Button } from '@/components/ui/button';
+import { startupImageUrl } from '@/services/api';
 import {
   campaignTypes,
   startupIndustries,
@@ -25,7 +26,7 @@ export function StartupContent({ startup }) {
       <header className="overflow-hidden rounded-lg border border-border bg-white">
         {cover && (
           <img
-            src={cover}
+            src={startupImageUrl(cover)}
             alt={`${startup.name} cover`}
             className="max-h-[310px] w-full object-cover"
           />
@@ -41,7 +42,7 @@ export function StartupContent({ startup }) {
                 {[
                   startupIndustries[startup.industry],
                   startupStages[startup.stage],
-                  startup.isDemo && 'Demo listing',
+                  startup.isDemo && 'DEMO · Fictional startup',
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -94,14 +95,14 @@ export function StartupContent({ startup }) {
                     {screenshots.map((image, index) => (
                       <a
                         key={image.id}
-                        href={image.url}
+                        href={startupImageUrl(image.url)}
                         target="_blank"
                         rel="noreferrer"
                         aria-label={`Open screenshot ${index + 1}`}
                         className="overflow-hidden rounded-md border border-border"
                       >
                         <img
-                          src={image.url}
+                          src={startupImageUrl(image.url)}
                           loading="lazy"
                           alt={`${startup.name} product screenshot ${index + 1}`}
                           className="h-36 w-full object-contain"

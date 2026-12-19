@@ -36,7 +36,7 @@ import { createProposalService } from './services/campaigns/proposals.js';
 import { createAcquisitionService } from './services/campaigns/acquisitions.js';
 import { createMarketplaceOfferService } from './services/campaigns/marketplace-offers.js';
 import { demoArtwork } from './services/demo/artwork.js';
-import { photoDemoCatalog } from './services/demo/catalog.js';
+import { localDemoUrl, photoDemoCatalog } from './services/demo/catalog.js';
 import { dataRoomRoutes } from './routes/data-rooms.js';
 import { createStartupChat } from './services/data-room/chat.js';
 import { createDataRoom } from './services/data-room/data-room.js';
@@ -60,6 +60,8 @@ export function createApp({
   checks,
 }) {
   const app = express();
+  const includeDemos = env.NODE_ENV !== 'production';
+  const approvedDemoIds = env.PUBLIC_DEMO_STARTUP_IDS ?? [];
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   const browser = browserSecurity(env.CLIENT_ORIGINS);
@@ -108,8 +110,26 @@ export function createApp({
   );
   app.use(`${API_PREFIX}/startups`, express.json({ limit: '96kb' }));
   app.use(API_PREFIX, express.json({ limit: '32kb' }));
-  if (env.NODE_ENV !== 'production')
-    app.get(`${API_PREFIX}/demo-assets/:slug/:kind`, (req, res, next) => {
+  if (includeDemos || approvedDemoIds.length)
+    app.get(`${API_PREFIX}/demo-assets/:slug/:kind`, async (req, res, next) => {
+      const publicId = `demo-local/${req.params.slug}/${req.params.kind}`;
+      if (!localDemoUrl(publicId)) return next();
+      if (!includeDemos) {
+        const image = await database.startupImage.findFirst({
+          where: {
+            publicId,
+            startup: {
+              id: { in: approvedDemoIds },
+              isDemo: true,
+              status: 'PUBLISHED',
+              visibility: 'PUBLIC',
+            },
+          },
+          select: { id: true },
+        });
+        if (!image) return next();
+      }
+      res.set('Cross-Origin-Resource-Policy', 'cross-origin');
       const photo =
         req.params.kind === 'cover' &&
         photoDemoCatalog.find(({ slug }) => slug === req.params.slug)?.photoCover;
@@ -146,8 +166,9 @@ export function createApp({
       discovery: createStartupDiscovery(
         database,
         startupStorage,
-        env.NODE_ENV !== 'production',
+        includeDemos,
         gemini,
+        approvedDemoIds,
       ),
       startups: createStartupService(database, startupStorage),
       images: createStartupImages(database, startupStorage, env.STARTUP_MAX_SCREENSHOTS),
@@ -157,7 +178,6 @@ export function createApp({
       mutationLimit: limiter('startup-mutations', 15, 90),
     }),
   );
-  const includeDemos = env.NODE_ENV !== 'production';
   const chat = createStartupChat({ database, gemini, env });
   const marketplace = createMarketplaceOfferService(database, documentStorage, includeDemos);
   app.use(
@@ -180,7 +200,7 @@ export function createApp({
   app.use(
     API_PREFIX,
     campaignRoutes({
-      campaigns: createCampaignService(database, startupStorage, env.NODE_ENV !== 'production'),
+      campaigns: createCampaignService(database, startupStorage, includeDemos, approvedDemoIds),
       proposals: createProposalService(database, includeDemos),
       acquisitions: createAcquisitionService(database, includeDemos),
       marketplace,
@@ -200,6 +220,7 @@ export function createApp({
       protect,
       presence: auctionPresence,
       includeDemos,
+      approvedDemoIds,
       comparisonLimit: limiter('deal-comparison', 1, 10),
     }),
   );

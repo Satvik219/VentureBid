@@ -124,7 +124,7 @@ function CampaignBody({ campaignId, auctionRoom }) {
   }, [auctionRoom, refreshAuction, status, activeDeadline, retry]);
   useEffect(() => {
     const accessToken = getAccessToken();
-    if (!accessToken || !campaignId) return undefined;
+    if (!accessToken || !campaignId || campaign?.isDemoPreview) return undefined;
     const socket = io(import.meta.env.VITE_SOCKET_URL || window.location.origin, {
       auth: (callback) => callback({ accessToken: getAccessToken() }),
       withCredentials: true,
@@ -164,7 +164,7 @@ function CampaignBody({ campaignId, auctionRoom }) {
       eventNames.forEach((eventName) => socket.off(eventName, refreshIfNewer));
       socket.disconnect();
     };
-  }, [campaignId, getAccessToken, status, auctionRoom, refreshAuction]);
+  }, [campaignId, getAccessToken, status, auctionRoom, refreshAuction, campaign?.isDemoPreview]);
   if (loading || (auctionRoom && auctionResource.loading))
     return (
       <main className="site-container py-10">
@@ -210,7 +210,7 @@ function CampaignBody({ campaignId, auctionRoom }) {
     campaign.status !== 'DRAFT' &&
     campaign.sellingMode !== 'OPEN_MARKETPLACE';
   const documentsInSidebar = auctionRoom || campaign.type !== 'ACQUISITION';
-  const dataRoom = campaign.startupId && (
+  const dataRoom = !campaign.isDemoPreview && campaign.startupId && (
     <StartupDataRoom startupId={campaign.startupId} inSidebar={documentsInSidebar} />
   );
   return (
@@ -233,12 +233,19 @@ function CampaignBody({ campaignId, auctionRoom }) {
                 : campaign.status.toLowerCase().replaceAll('_', ' ')}
             </span>
             <h1 className="mt-2 text-3xl font-semibold">{campaign.title}</h1>
+            {campaign.startup?.isDemo && (
+              <p className="mt-2 text-sm font-semibold text-amber-900">
+                DEMO · Fictional campaign and example terms
+              </p>
+            )}
             <p className="mt-2 text-sm text-muted-foreground">
               {campaign.startup?.name ?? 'VentureBid startup'}
             </p>
           </div>
           {campaign.type !== 'ACQUISITION' && <CampaignClock endsAt={campaign.endsAt} />}
-          {campaign.status !== 'DRAFT' && <WatchButton campaignId={campaign.id} />}
+          {campaign.status !== 'DRAFT' && !campaign.isDemoPreview && (
+            <WatchButton campaignId={campaign.id} />
+          )}
         </div>
         <p className="mt-6 max-w-3xl whitespace-pre-wrap text-sm leading-7 text-charcoal">
           {campaign.description}
@@ -247,17 +254,54 @@ function CampaignBody({ campaignId, auctionRoom }) {
         <p className="mt-5 text-xs text-muted-foreground">
           Proposals are non-binding. No funds or ownership are transferred through VentureBid.
         </p>
-        {campaign.isFounder && <CampaignOwnerActions campaign={campaign} request={request} />}
-        {campaign.isFounder && campaign.type === 'ACQUISITION' && campaign.status === 'DRAFT' && (
-          <AcquisitionModeForm campaign={campaign} />
+        {campaign.isFounder && !campaign.isDemoPreview && (
+          <CampaignOwnerActions campaign={campaign} request={request} />
         )}
+        {campaign.isFounder &&
+          !campaign.isDemoPreview &&
+          campaign.type === 'ACQUISITION' &&
+          campaign.status === 'DRAFT' && <AcquisitionModeForm campaign={campaign} />}
       </section>
       <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
         Campaign version {Math.max(campaign.version, eventVersion)} · Updates refresh after
         reconnection.
       </p>
       <div className="mt-7" id="listing-preview">
-        {campaign.sellingMode === 'OPEN_MARKETPLACE' ? (
+        {campaign.isDemoPreview ? (
+          <section className="card">
+            <p className="text-sm text-muted-foreground">
+              This fictional campaign is available as a read-only demo.
+            </p>
+            {campaign.type === 'ACQUISITION' && (
+              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt>Assets included</dt>
+                  <dd>{campaign.acquisitionDetails?.assetsIncluded?.join(', ')}</dd>
+                </div>
+                {campaign.acquisitionDetails?.startingPricePaise != null && (
+                  <div>
+                    <dt>Example starting price</dt>
+                    <dd>{money(campaign.acquisitionDetails.startingPricePaise)}</dd>
+                  </div>
+                )}
+                {campaign.acquisitionDetails?.hasHighestBid && (
+                  <div>
+                    <dt>Recorded demo bid</dt>
+                    <dd>{money(campaign.acquisitionDetails.currentBidPaise)}</dd>
+                  </div>
+                )}
+                {(campaign.endsAt || campaign.offersCloseAt) && (
+                  <div>
+                    <dt>Demo deadline</dt>
+                    <dd>
+                      {new Date(campaign.endsAt ?? campaign.offersCloseAt).toLocaleDateString()}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
+          </section>
+        ) : campaign.sellingMode === 'OPEN_MARKETPLACE' ? (
           <MarketplaceOffersPanel campaign={campaign} onAccepted={retry} />
         ) : auctionLink && !auctionRoom ? (
           <Button asChild variant="primary">

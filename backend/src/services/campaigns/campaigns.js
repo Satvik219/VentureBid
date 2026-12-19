@@ -4,6 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { runIdempotent } from './idempotency.js';
 import { rejectRemainingOffers } from './marketplace-offers.js';
 import { lockOwnedStartup } from '../startups/startup-ownership.js';
+import { demoVisibility } from '../startups/public-demo.js';
 
 const publicStartup = { status: 'PUBLISHED', visibility: 'PUBLIC' };
 
@@ -141,7 +142,13 @@ const campaignView = (campaign, userId, storage) => {
   };
 };
 
-export function createCampaignService(database, storage, includeDemos = true) {
+export function createCampaignService(
+  database,
+  storage,
+  includeDemos = true,
+  approvedDemoIds = [],
+) {
+  const demoFilter = demoVisibility(includeDemos, approvedDemoIds);
   async function lockCampaign(tx, campaignId) {
     const [row] = await tx.$queryRaw`
       SELECT id FROM campaigns WHERE id = ${campaignId}::uuid FOR UPDATE
@@ -158,6 +165,13 @@ export function createCampaignService(database, storage, includeDemos = true) {
   async function ownedCampaign(tx, campaignId, userId) {
     const { campaign } = await lockCampaign(tx, campaignId);
     if (campaign.founderId !== userId) throw ownerError();
+    if (!includeDemos) {
+      const startup = await tx.startup.findUnique({
+        where: { id: campaign.startupId },
+        select: { isDemo: true },
+      });
+      if (startup.isDemo) throw ownerError();
+    }
     return campaign;
   }
 
@@ -169,7 +183,7 @@ export function createCampaignService(database, storage, includeDemos = true) {
         startup: publicStartup,
       };
       const where = {
-        ...(!includeDemos && { startup: { isDemo: false } }),
+        startup: demoFilter,
         ...(type && { type }),
         ...(sellingMode && { sellingMode }),
         ...(startupId && { startupId }),
@@ -203,7 +217,11 @@ export function createCampaignService(database, storage, includeDemos = true) {
                 : campaign.sellingMode === privateOfferMode
                   ? 0
                   : await database.acquisitionBid.count({ where: { campaignId: campaign.id } });
-          return { ...campaignView(campaign, userId, storage), activeProposalCount };
+          return {
+            ...campaignView(campaign, userId, storage),
+            activeProposalCount,
+            isDemoPreview: !includeDemos && campaign.startup.isDemo,
+          };
         }),
       );
       return { campaigns, total, page, limit };
@@ -216,7 +234,13 @@ export function createCampaignService(database, storage, includeDemos = true) {
       });
       if (
         !campaign ||
-        (!includeDemos && campaign.startup.isDemo) ||
+        (!includeDemos &&
+          campaign.startup.isDemo &&
+          (!approvedDemoIds.includes(campaign.startupId) ||
+            campaign.visibility !== 'PUBLIC' ||
+            campaign.status === 'DRAFT' ||
+            campaign.startup.status !== 'PUBLISHED' ||
+            campaign.startup.visibility !== 'PUBLIC')) ||
         ((campaign.visibility !== 'PUBLIC' ||
           campaign.status === 'DRAFT' ||
           campaign.startup.status !== 'PUBLISHED' ||
@@ -238,8 +262,9 @@ export function createCampaignService(database, storage, includeDemos = true) {
       const result = campaignView(campaign, userId, storage);
       result.activeProposalCount = count;
       result.isFounder = isFounder;
+      result.isDemoPreview = !includeDemos && campaign.startup.isDemo;
       result.serverTime = clock.now.toISOString();
-      if (campaign.offerVisibility === 'PUBLIC_TERMS')
+      if (!result.isDemoPreview && campaign.offerVisibility === 'PUBLIC_TERMS')
         result.publicOffers = await this.listProposals(campaignId, userId);
       return result;
     },
@@ -248,9 +273,9 @@ export function createCampaignService(database, storage, includeDemos = true) {
       try {
         return await database.$transaction(async (tx) => {
           const [startup] = await tx.$queryRaw`
-            SELECT id, owner_id, status, stage FROM startups WHERE id = ${startupId}::uuid FOR UPDATE
+            SELECT id, owner_id, status, stage, is_demo FROM startups WHERE id = ${startupId}::uuid FOR UPDATE
           `;
-          if (!startup || startup.owner_id !== founderId)
+          if (!startup || startup.owner_id !== founderId || (!includeDemos && startup.is_demo))
             throw new AppError(404, 'STARTUP_NOT_FOUND', 'Startup not found.');
           if (startup.status !== 'PUBLISHED')
             throw new AppError(
@@ -621,9 +646,13 @@ export function createCampaignService(database, storage, includeDemos = true) {
     },
 
     async listProposals(campaignId, userId) {
-      const campaign = await database.campaign.findUnique({ where: { id: campaignId } });
+      const campaign = await database.campaign.findUnique({
+        where: { id: campaignId },
+        include: { startup: { select: { isDemo: true } } },
+      });
       if (!campaign || (campaign.visibility !== 'PUBLIC' && campaign.founderId !== userId))
         throw ownerError();
+      if (!includeDemos && campaign.startup.isDemo) throw ownerError();
       const isFounder = campaign.founderId === userId;
       const model =
         campaign.type === 'FUNDING' ? database.fundingProposal : database.partnershipProposal;

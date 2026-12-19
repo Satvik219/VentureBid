@@ -10,6 +10,11 @@ const api = axios.create({
 
 const browserHeaders = { 'X-VentureBid-Request': '1' };
 
+export function startupImageUrl(url) {
+  if (!url?.startsWith('/api/v1/demo-assets/')) return url;
+  return new URL(url, new URL(api.defaults.baseURL, window.location.origin)).href;
+}
+
 export async function sessionRequest(path, payload, accessToken) {
   const headers = { ...browserHeaders };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;

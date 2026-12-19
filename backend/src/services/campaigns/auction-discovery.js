@@ -1,5 +1,6 @@
 // Explicit filters PostgreSQL me apply hote hain. Browser ko public auction fields hi milte hain.
 import { AppError } from '../../utils/app-error.js';
+import { demoVisibility } from '../startups/public-demo.js';
 
 const finished = ['CLOSED', 'SELECTED', 'NO_DEAL', 'CANCELLED'];
 const startupSelect = {
@@ -57,11 +58,21 @@ function priceRange(minimum, maximum) {
   return { ...(minimum && { gte: BigInt(minimum) }), ...(maximum && { lte: BigInt(maximum) }) };
 }
 
-export function createAuctionDiscovery(database, storage, presence, includeDemos) {
+export function createAuctionDiscovery(
+  database,
+  storage,
+  presence,
+  includeDemos,
+  approvedDemoIds = [],
+) {
   const base = {
     type: 'ACQUISITION',
     sellingMode: { in: ['LIVE_NOW', 'SCHEDULED_AUCTION'] },
-    startup: { status: 'PUBLISHED', visibility: 'PUBLIC', ...(!includeDemos && { isDemo: false }) },
+    startup: {
+      status: 'PUBLISHED',
+      visibility: 'PUBLIC',
+      ...demoVisibility(includeDemos, approvedDemoIds),
+    },
   };
   function view(row, now) {
     const { acquisitionDetails: details, startup, ...auction } = row;
@@ -69,6 +80,7 @@ export function createAuctionDiscovery(database, storage, presence, includeDemos
     const amount = details.currentBidPaise;
     return {
       ...auction,
+      isDemoPreview: !includeDemos && startup.isDemo,
       startup: {
         ...startup,
         images: startup.images.map(({ publicId, ...media }) => ({

@@ -10,7 +10,7 @@ import { Pagination } from '@/components/Pagination';
 import { StartupLogo } from '@/components/StartupCard';
 import { WatchButton } from '@/components/Watchlist';
 import { useResource } from '@/hooks/use-resource';
-import { publicRequest } from '@/services/api';
+import { publicRequest, startupImageUrl } from '@/services/api';
 import { money } from '@/lib/acquisition-marketplace';
 import { rupeesToPaise } from '@/lib/acquisition-money';
 import { ScheduledAuctionReminder } from '@/pages/AcquisitionMarketplace';
@@ -51,19 +51,29 @@ function AuctionCard({ auction, section }) {
       : `${Math.floor(left / 3600)}h ${Math.floor(left / 60) % 60}m ${left % 60}s`;
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-white shadow-sm">
-      {cover && <img src={cover.url} alt="" className="h-32 w-full object-cover" loading="lazy" />}
+      {cover?.url && (
+        <img
+          src={startupImageUrl(cover.url)}
+          alt=""
+          className="h-32 w-full object-cover"
+          loading="lazy"
+        />
+      )}
       <div className="flex flex-1 flex-col gap-3 p-4">
         <header className="flex items-start gap-3">
           <StartupLogo startup={startup} className="size-11 shrink-0" />
           <div className="min-w-0 flex-1">
             <h2 className="break-words text-lg font-semibold">{startup.name}</h2>
+            {startup.isDemo && (
+              <span className="text-xs font-semibold text-amber-900">DEMO · Fictional auction</span>
+            )}
             <p className="text-xs text-muted-foreground">
               {[startupIndustries[startup.industry], startupStages[startup.stage]]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
           </div>
-          <WatchButton campaignId={auction.id} compact />
+          {!auction.isDemoPreview && <WatchButton campaignId={auction.id} compact />}
         </header>
         <p className="line-clamp-2 text-sm text-muted-foreground">{startup.tagline}</p>
         <span
@@ -85,7 +95,11 @@ function AuctionCard({ auction, section }) {
           {section !== 'upcoming' && (
             <div>
               <dt className="text-muted-foreground">
-                {section === 'closed' ? 'Final bid' : 'Current bid'}
+                {startup.isDemo
+                  ? 'Example bid'
+                  : section === 'closed'
+                    ? 'Final bid'
+                    : 'Current bid'}
               </dt>
               <dd className="font-semibold">
                 {auction.currentBidPaise ? money(auction.currentBidPaise) : 'No bids'}
@@ -94,10 +108,12 @@ function AuctionCard({ auction, section }) {
           )}
           {section === 'live' && (
             <>
-              <div>
-                <dt className="text-muted-foreground">Next minimum</dt>
-                <dd className="font-semibold">{money(auction.minimumNextBidPaise)}</dd>
-              </div>
+              {!auction.isDemoPreview && (
+                <div>
+                  <dt className="text-muted-foreground">Next minimum</dt>
+                  <dd className="font-semibold">{money(auction.minimumNextBidPaise)}</dd>
+                </div>
+              )}
               <div>
                 <dt className="text-muted-foreground">Time left</dt>
                 <dd className="font-semibold tabular-nums">{duration}</dd>
@@ -120,12 +136,14 @@ function AuctionCard({ auction, section }) {
                 timeStyle: 'short',
               })}
             </p>
-            <ScheduledAuctionReminder campaign={auction} compact />
+            {!auction.isDemoPreview && <ScheduledAuctionReminder campaign={auction} compact />}
           </>
         ) : (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span>{auction.reserveMet ? 'Reserve met' : 'Reserve not met'}</span>
-            <span>{auction.bidCount} accepted bids</span>
+            <span>
+              {auction.bidCount} {startup.isDemo ? 'demo bids' : 'accepted bids'}
+            </span>
             {section === 'live' ? (
               <span className="inline-flex items-center gap-1">
                 <UsersRound size={14} />
@@ -141,7 +159,11 @@ function AuctionCard({ auction, section }) {
         )}
         <Button variant="primary" className="mt-auto" asChild>
           <Link to={`/auctions/${auction.id}`}>
-            {section === 'live' && left ? 'Enter Live Auction' : 'View Auction'}
+            {startup.isDemo
+              ? 'View Demo Auction'
+              : section === 'live' && left
+                ? 'Enter Live Auction'
+                : 'View Auction'}
           </Link>
         </Button>
       </div>

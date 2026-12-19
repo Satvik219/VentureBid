@@ -23,6 +23,18 @@ const schema = z
       .string()
       .transform((value) => value.split(',').map((origin) => origin.trim())),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+    PUBLIC_DEMO_STARTUP_IDS: z
+      .string()
+      .default('')
+      .transform((value) => [
+        ...new Set(
+          value
+            .split(',')
+            .map((id) => id.trim().toLowerCase())
+            .filter(Boolean),
+        ),
+      ])
+      .pipe(z.array(z.uuid()).max(100)),
     JWT_ACCESS_SECRET: z.string().min(32),
     JWT_REFRESH_SECRET: z.string().min(32),
     COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
