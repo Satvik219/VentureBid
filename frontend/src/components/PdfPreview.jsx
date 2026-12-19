@@ -80,23 +80,27 @@ export function PdfPreview({ name, pdf, url, page: initialPage, onClose }) {
     <section className="rounded-lg border border-border p-3" aria-label="Authorized PDF preview">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="break-all text-sm font-semibold">{name}</h3>
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
+        <div className="grid w-[10.5rem] grid-cols-2 gap-2">
+          <Button asChild variant="outline" className="min-h-9 whitespace-nowrap px-2 text-xs">
             <a href={url + '#page=' + currentPage} target="_blank" rel="noopener noreferrer">
               Open PDF
             </a>
           </Button>
-          <Button variant="outline" onClick={onClose}>
+          <Button
+            variant="outline"
+            className="min-h-9 whitespace-nowrap px-2 text-xs"
+            onClick={onClose}
+          >
             Close
           </Button>
         </div>
       </div>
       {document && (
         <div className="mb-3 flex flex-col items-center gap-2">
-          <div className="flex w-full items-center justify-between gap-2">
+          <div className="grid w-full grid-cols-2 gap-2">
             <Button
               variant="outline"
-              className="min-h-9 whitespace-nowrap px-2 text-xs"
+              className="min-h-9 w-full whitespace-nowrap px-2 text-xs"
               disabled={currentPage <= 1}
               onClick={() => goToPage(currentPage - 1)}
             >
@@ -104,7 +108,7 @@ export function PdfPreview({ name, pdf, url, page: initialPage, onClose }) {
             </Button>
             <Button
               variant="outline"
-              className="min-h-9 whitespace-nowrap px-2 text-xs"
+              className="min-h-9 w-full whitespace-nowrap px-2 text-xs"
               disabled={currentPage >= document.numPages}
               onClick={() => goToPage(currentPage + 1)}
             >
